@@ -1,0 +1,120 @@
+name: visir-venv
+channels:
+  - defaults
+dependencies:
+  - python=3.10
+  - pip
+  # ------------------------------------------------------------------
+  # NOTHING IN THIS CONDA BLOCK MAY DEPEND ON `geos`. Read this before
+  # adding one: the rule is load-bearing on Windows, and the symptom of
+  # breaking it is not an ImportError but a process-killing
+  # `OSError: exception: access violation` from inside GEOS.
+  #
+  # `Shapely==1.8.4` (pip block below) is a delvewheel-repaired wheel. It
+  # carries its own GEOS 3.10.3 -- `Shapely.libs/geos_c-68c11f36...dll` on
+  # Windows, `shapely/.dylibs/libgeos_c.1.16.1.dylib` on macOS -- and its
+  # compiled extensions, `speedups/_speedups` and `vectorized/_vectorized`,
+  # have that MANGLED file name in their import table, so they can call
+  # nothing else. Speedups are on by default (`shapely/speedups/__init__.py`
+  # ends with `if available: enable()`), so every geometry is CONSTRUCTED
+  # inside that GEOS. But `shapely/geos.py` resolves the ctypes proxy
+  # `lgeos` -- which every predicate, topology, prepared and ops call goes
+  # through -- separately, and its win32 branch, win32 only, prefers
+  # `%CONDA_PREFIX%\Library\bin\geos_c.dll` whenever that file exists.
+  # The result is two GEOS C++ runtimes in one process under two different
+  # DLL base names, which the Windows loader can never merge, so a geometry
+  # built by one and dereferenced by the other is a wild pointer.
+  #
+  # Matching the version numbers does NOT help: a `geos=3.10.6` pin used to
+  # sit here and did nothing, because the fault is two runtimes, not two
+  # versions. The cure is that `Library\bin\geos_c.dll` must not exist at
+  # all. Then shapely's fallback takes `sorted(Shapely.libs/geos*.dll)[-1]`
+  # -- `geos_c-...` sorts after `geos-...` because `_` > `-` -- which is
+  # exactly the mangled geos_c the .pyd files already use. One GEOS, and
+  # Windows then behaves as macOS always has: the darwin branch globs
+  # `shapely/.dylibs/` BEFORE the conda check, so it never had the bug.
+  #
+  # In practice this forbids conda `geos`, `shapely`, `geopandas`, `libgdal`
+  # -- and `cartopy`, which is why cartopy moved to the pip block: the conda
+  # build drags `geos` back in through its own `shapely` dependency. Cartopy
+  # itself is innocent and the swap is like-for-like: since 0.22 its `trace`
+  # extension links no GEOS at all (its whole import table is KERNEL32 /
+  # MSVCP140 / VCRUNTIME140 / python310) and it reaches geometry only
+  # through shapely Python objects. cartopy 0.21 DID depend on geos.
+  #
+  # The simplest way to keep the rule is the one taken here: conda provides
+  # nothing but the interpreter and pip, and EVERY dependency is a pip pin
+  # below. Each pip wheel carries its own repaired copy of whatever it links,
+  # so no two of them can be made to share a library by accident.
+  #
+  # `Validazioni/test_geos_single_runtime.py` fails if this is ever undone.
+  # ------------------------------------------------------------------
+  - pip:
+    - jupyterlab
+    - notebook
+    - ipywidgets
+    # http server and GUI (EDiTO)
+    # - copernicusmarine==1.3.2
+    - copernicusmarine==2.2.5
+    - boto3==1.34.143
+    # - fastapi==0.111.0
+    # - "uvicorn[standard]"
+    - streamlit==1.38.0
+    - streamlit-bokeh-events==0.1.2
+    - plotly==5.24.1
+    - streamlit_plotly_events==0.0.6
+    # - pydeck==0.9.1
+    - pydantic
+    - python-multipart
+    # for xlsx files
+    - openpyxl==3.0.5
+    # for neural networks
+    - scikit-learn==1.5.1 # for vis
+    # from VISIR/requirements.txt
+    - colour==0.1.5
+    - dicttoxml==1.7.5 # for vis
+    # was a conda package until the geos note above; the PyPI wheel ships
+    # only `cartopy/trace`, with no bundled DLL, so it cannot add a second
+    # GEOS. `pyshp` is its one dependency not already pinned here.
+    - Cartopy==0.22.0 # for vis
+    - pyshp==2.3.1 # cartopy dependency
+    - geopandas==0.14.4
+    - fiona==1.9.6
+    - joblib==1.4.2
+    - matplotlib==3.8.2 # for vis
+    # matplotlib 3.8.2 (and 3.10) still call the camelCase pyparsing API
+    # (parseString / resetCache / enablePackrat). pyparsing 3.3.0 began
+    # deprecating those and 3.3.2 added PyparsingDeprecationWarning, so an env
+    # built after Dec 2025 reports 13 warnings the pinned one does not.
+    # Unpinned it floats to the day's latest — do not UPGRADE. See LATENT_BUGS.md §33.
+    - pyparsing==3.2.0
+    - munch==4.0.0
+    # - munch==2.5.0
+    - netCDF4==1.6.5 # for vis
+    - networkx==2.5.1
+    - numpy==1.23.1 # updated
+    - pandas==2.2.2 #updated
+    - PyYAML==6.0.1 # updated
+    - simplejson==3.17.6
+    # updated for faster KDT
+    - scipy==1.13.1 # updated
+    - statsmodels==0.13.2
+    - prettytable==3.6.0
+    - pyproj==3.6.1 # for vis
+    - requests==2.28.1
+    - Shapely==1.8.4 # for vis
+    - seaborn==0.11.2
+    - tqdm==4.66.0 # updated
+    # from ODOC
+    - casadi==3.7.2
+    - dask==2026.1.2
+    # - numpy==1.26.4
+    - pyarrow==17.0.0
+    - sympy==1.14.0
+    - xarray # todo assign version
+    # user manual build: Docs/Manual/src/build_manual.py. Already arrives via
+    # jupyterlab/nbconvert; pinned so the import is declared, not incidental.
+    - mistune==3.3.4
+    # testing suite
+    - hypothesis==6.155.3
+    - pytest==9.1.0

@@ -1,0 +1,20 @@
+graph:  # Select a filename (without extension) from __namelist/_a_Grafi/
+forcing: # Environmental fields to be used (0 = disabled, 1 = enabled)
+  current: 0  # Sea surface velocity (magnitude and direction)
+  wave: 0  # Significant wave height and direction
+  wind: 0  # Wind speed and direction
+Sint: 0 # Spatial interpolation method (0 = mean of head/tail values for faster processing, 1 = bilinear interpolation)
+startTime:  # Initial timestamp for cropping environmental fields in ISO 8601 format (YYYY-MM-DDThh:mm:ssZ)
+n_days:   # Number of days of environmental data to be processed, starting from startTime
+forcing_fileNames: # Enter below paths to netCDF files (relative to __data/envFields/<forcing>)
+  current:
+  wave:
+  wind:
+forcing_varNames: # name of the variables in the corresponding netCDF files
+  wave_height: VHM0 # significant wave height 
+  wave_direction: VMDR # wave direction
+  wind_U10M: U10M # 10m height zonal wind component
+  wind_V10M: V10M # 10m height meridional wind component
+  curr_U: uo # zonal sea surface current component
+  curr_V: vo # meridional sea surface current component
+profiling: 0 # Enable profiling of VISIR-2 submodules. Generates a Performance.csv file in the __product folder.

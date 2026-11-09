@@ -1,0 +1,15 @@
+productName: 'SicilyCanal'
+extremes:
+   latMin: 36.2995265
+   latMax: 38.70301049
+   lonMin: 9.5146127
+   lonMax: 12.994091
+geometry:
+   nu: 2
+   invDx: 47
+bathymetry:
+   file_name: 'med_one_min_single_vs2.nc'
+   var_name: 'z' # elevation, depth
+   maxDraught: 3.4
+   check_coast: 1
+profiling: 0

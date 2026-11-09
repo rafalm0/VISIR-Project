@@ -1,0 +1,19 @@
+inputFolder:  # A nested subdirectory within __product/_d_Tracce/ used for rendering visualizations
+mapOptions:  # Options for plotting georeferenced fields:
+  shoreline_path: # defaults to Natural Earth's 10m; if specified, path (relative to __data/shoreline) of the shoreline shapefile
+  bundle_flag: 0  # Display all routes found in <inputFolder> on a single map (0=no, 1=yes)
+  current: 0  # Overlay of surface ocean current magnitude and direction (0=no, 1=yes)
+  wave: 0  # Overlay of significant wave height and direction (0=no, 1=yes)
+  wind: 0  # Overlay of wind magnitude and direction (0=no, 1=yes)
+  isolines: 0  # Plot isometres, isochrones, and isopones (0=no, 1=yes)
+  gif: 0  # creation of GIF format frames of the raw fields along the route (0=no, 1=yes)
+  gif_times:  # list of timestamps (ISO 8601) for GIF creation; if empty all timestamps used
+  current_style:  # either vectors ('speed-') or streamlines ('particle-'). Choose from: particles-long (default) | particles | particles-dense | speed-thin | speed-fade | speed-bold | speed-long | smooth-raster | calm | texture | auto (see _e_Visualizzazioni/envFieldStyle.py)
+  shell_style:  # for the shell map only, override of current_style; if empty, current_style is used for both
+scatterOptions:  # Scatter plot of numerical fields from __product/_d_Tracce/<Graph_name>/<Run_name>/[..]/Solutions.csv across all routes in <inputFolder>:
+  xVar:  # X-axis variable name
+  yVar:  # Y-axis variable name
+  cVar:  # Marker color variable name (mandatory if both xVar and yVar are provided)
+linechartOptions:  # Selection of line chart variables:
+  xVar:  # X-axis variable (cumDist, cumTime)
+  yVar:  # List of Y-axis variables (from __product/_d_Tracce/<Graph_name>/<Run_name>/*_voyageplan.json; e.g. SOG, COG, HDG)

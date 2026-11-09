@@ -1,0 +1,14 @@
+productName: 'Alboran'
+extremes:
+   latMin: 35
+   latMax: 37.4
+   lonMin: -6
+   lonMax: 0
+geometry:
+   nu: 4
+   invDx: 12
+bathymetry:
+   file_name: alboran_bathy.nc
+   var_name: elevation
+   maxDraught: 0
+   check_coast: 1

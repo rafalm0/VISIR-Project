@@ -1,0 +1,7 @@
+all_graphs: 0  # 0: just one low resolution graph; 1: multiple graphs used
+Analytical:  # fields and/or solutions expressed in analytical form
+  current: 1  # techy (gmd-12)
+  wave:    1  # cycloid (gmd-12)
+Numerical:  # previous VISIR numerical case studies
+  VISIR1b: 1  # (tits-2019)
+  VISIR2:  1  # (gmd-2023)

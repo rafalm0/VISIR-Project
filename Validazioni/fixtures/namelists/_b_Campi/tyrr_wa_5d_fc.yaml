@@ -1,0 +1,14 @@
+graph: Tyrrhenian  # use filename in file __namelist/_a_Grafi/
+forcing: # Environmental fields used: 0: not used, 1:used
+  current: 0  # sea surface velocity magnitude and direction
+  wave: 1  # significant wave height and direction
+  wind: 0  # 10m high wind magnitude and direction
+Sint: 0 # spatial interpolation type (0: mean of head/tail values, 1: bilinear, quicker choice)
+#startTime: 2022-11-22T00:00:00Z  # optional parameter for time-crop of environmental fields (format: 'YYYY-MM-DDThh:mm:ssZ')
+startTime: 2026-10-01T00:00:00Z  # optional parameter for time-crop of environmental fields (format: 'YYYY-MM-DDThh:mm:ssZ')
+n_days: 10 # number of days of envFields to be processed (starting from startTime)
+forcing_varNames:
+  wave_height: VHM0 # CMEMS wave
+  wave_direction: VMDR # CMEMS wave
+forcing_fileNames:
+  wave: tyrr_wave_5d_fc.nc

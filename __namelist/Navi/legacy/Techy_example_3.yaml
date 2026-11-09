@@ -1,0 +1,4 @@
+model:
+   type: 'motorboat'
+engine:
+   Vmax_kts: 21.1

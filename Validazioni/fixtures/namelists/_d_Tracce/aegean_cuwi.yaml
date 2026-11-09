@@ -1,0 +1,26 @@
+run: Aegean__SP_rev # free name
+graph: Aegean # use filename in file __namelist/_a_Grafi/
+endpoints: portCodes # 'coords' or 'portCodes'
+portCodes:  # if endpoints='portCodes', use values from __data/harbours/harbours_DB.csv
+  arrival: TRMRM # GRPIR # ESPMI
+  start: GRMON # TRBXN # ESIBZ
+vessel: unige_First_367 # use filename in file __namelist/Navi/
+ETD: 2022-08-24T03:00:00Z
+forcing:
+  current : 1
+  wave    : 0
+  leeway  : 0
+  wind    : 1
+timeGrid: # VISIR-internal time grid. If different from product of __namelist/Pesi/.. a new run of Pesi is launched
+  Dtau: 30 # timegrid resolution [mins]
+  Ntau: 120 # number of time steps (in dt units)
+# dep_delays: 0 #np.arange(0, 6, 3) # departure time shift [hours], e.g. 0, 3 or: np.arange(0, 6, 3)
+power_levels:
+   iterate: 0 # 0: no iteration; 1: iteration over Plevels
+   chi_values: 1 # engine MCR fraction [0-1] (nearest available value is to be used; ignored if iterate=1)
+VesselFunEval: # vessel response: mapping a LUT into a continuous function
+  EvalType: s  #  's' = spline interpolation, 'n' = neural network, 'c' = fit cascade, 'i' = legacy LUT interpolation2d
+  deltaMethod: it # tr: transcendental solution (heavy), it: arcsin iterations (less accurate, but lighter)
+  IterNumArcsin: 2 # number of iterations of arcsin to solve Eq.15 in gmd2023. (1: faster, 2: more accurate)
+profiling: 0 # 0: switch off profiling: 1: enable profiling of VISIR submodules. A Performance.csv file will be saved in the __product folder
+dep_delays: 0 #np.arange(0, 8757, 24) # every week (-3hrs(starts at 3) - 24h(no roue on last day of year)

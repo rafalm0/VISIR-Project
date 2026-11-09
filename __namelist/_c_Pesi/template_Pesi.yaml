@@ -1,0 +1,19 @@
+graph:  # Select a filename (without extension) from __namelist/_a_Grafi/
+vessel:  # Select a filename (without extension) from __namelist/Navi/
+ATD: # Initial timestamp to be used (from a file in __product/Campi), ISO 8601 format (YYYY-MM-DDThh:mm:ssZ)
+forcing: # Environmental forcing fields (0 = disabled, 1 = enabled)
+  current: 0  # Sea surface current magnitude and direction
+  wave: 0  # Significant wave height and direction
+  wind: 0  # Wind speed and direction
+  leeway: 0  # Leeway effect
+timeGrid: # Internal VISIR time grid settings
+  Dtau: 30 # Time grid resolution in minutes
+  Ntau: 10 # Number of time steps (each in Dtau units)
+power_levels:
+   chi_values: (.7,) # Tuple of engine load values in the range [0,1]
+VesselFunEval: # Vessel response model: converts a lookup table (LUT) into a continuous function
+  EvalType: s  # 's' = spline, 'n' = neural network
+  deltaMethod: it # 'tr' = transcendental solution (computationally heavy), 'it' = arcsin iterations (less accurate but faster)
+  IterNumArcsin: 1 # Number of arcsin iterations used to solve Eq.15 in gmd2023 (1 = faster, 2 = more accurate)
+Sint: 0  # Spatial interpolation method (0 = mean of head/tail values for faster processing, 1 = bilinear interpolation)
+profiling: 0 # Enables profiling of VISIR-2 submodules. Generates a Performance.csv file in the __product folder

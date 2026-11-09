@@ -1,0 +1,5 @@
+model:
+   type: 'sailboat'
+   method: 'LUT'
+engine:
+   Vmax_kts: 10.6  # kts

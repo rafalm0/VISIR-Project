@@ -1,0 +1,16 @@
+productName: 'Tyrrhenian'
+extremes:
+   latMin: 40.48
+   latMax: 43.6
+   lonMin: 4.8
+   lonMax: 12.6
+geometry:
+   nu: 4
+   invDx: 12
+prune_collinear: 1
+bathymetry:
+   file_name: 'MED_BS_EMODNET2020_s27.4n48.5w-9.e45.nc'
+   var_name: 'elevation' # elevation, depht
+   maxDraught: 6
+   check_coast: 1
+profiling: 1

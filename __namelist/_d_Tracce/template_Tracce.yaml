@@ -1,0 +1,30 @@
+run:  # Free name. Creates the output folder __product/_d_Tracce/<graph_extended_name>/<run>/
+graph:  # Select a filename (without extension) from the directory __namelist/_a_Grafi/
+endpoints:  # Type 'coords' for any location at sea or 'portCodes' for ports
+coords:  # Used only if endpoints='coords':
+  start_lat: # Starting latitude [degrees N]
+  start_lon: # Starting longitude [degrees E]
+  end_lat: # Ending latitude [degrees N]
+  end_lon: # Ending longitude [degrees E]
+portCodes:  # Used only if endpoints='portCodes'. Launch GUI/MAIN_search_harbours_DB.py to retrieve port codes.
+  start: # Starting port code
+  arrival: # Destination port code
+vessel:  # Select a filename (without extension) from __namelist/Navi/
+departureDateTime: # Route departure time in the ISO 8601 format (YYYY-MM-DDThh:mm:ssZ)
+forcing: # (0 = no, 1 = yes)
+  current : 0 # Enable surface ocean currents 
+  wave    : 0 # Enable significant wave height and direction 
+  wind    : 0 # Enable wind magnitude and direction 
+  leeway  : 0 # Enable leeway effect 
+timeGrid: # VISIR-2 time grid. If different from the product in __namelist/Pesi/, a new Pesi run is triggered.
+  Dtau: 30 # Time grid resolution (in minutes)
+  Ntau: 10 # Number of time steps (in Dtau units)
+dep_delays: 0 # List of departure times relative to <departureDateTime>, in hours (e.g., 0; 0, 3; or np.arange(0, 7, 3))
+power_levels:
+   chi_values: (.7,) # Tuple of engine load values in the range [0,1]
+VesselFunEval: # Vessel response model: converts a lookup table (LUT) into a continuous function
+  EvalType: s  # 's' = spline, 'n' = neural network
+  deltaMethod: it # 'tr' = transcendental solution (computationally heavy), 'it' = arcsin iterations (less accurate but faster)
+  IterNumArcsin: 1 # Number of iterations used to solve Eq.A1 in 2024's GMD paper (1 = faster, 2 = more accurate)
+Sint: 0  # Spatial interpolation method (0 = mean of head/tail values for faster processing, 1 = bilinear interpolation)
+profiling: 0 # Enables profiling of VISIR-2 submodules. Generates a Performance.csv file in the __product folder.

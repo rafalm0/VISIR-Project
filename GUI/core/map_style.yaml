@@ -1,0 +1,139 @@
+# VISIR-2 Helper - map appearance.
+#
+# Edit this file and reload the browser tab; nothing needs restarting and no
+# Python has to be touched. Every key is optional: whatever you leave out keeps
+# the built-in default, so you can reduce this file to just the lines you want
+# to change. Delete the file entirely and the GUI still works.
+#
+# Colours accept any CSS form: '#2ecc71', 'rgb(46,204,113)', 'tomato'.
+
+# ---------------------------------------------------------------------------
+# Basemap
+# ---------------------------------------------------------------------------
+basemap:
+  # 'none'  - no tile server at all. Land is drawn from the shoreline shapefile
+  #           below, so the map needs no network and pans without fetching
+  #           anything. THIS IS THE ONLY VALUE THAT WORKS OFFLINE, and the only
+  #           one that works behind a proxy that blocks tile CDNs.
+  # 'openstreetmap' - real tiles, fetched from the provider. Prettier, but each
+  #           pan and zoom costs a round of tile requests -- and choosing it
+  #           also switches the offline coastline OFF, since the tiles carry
+  #           their own. On a machine with no internet the map is then blank.
+  # 'cartodbpositron', 'cartodbdark_matter' - also real tiles, but CartoDB
+  #           now requires an API key: without one they do not load at all.
+  tiles: none
+
+  # Drawn only when tiles is 'none'. The shapefile is the one _a_Grafi and
+  # _e_Visualizzazioni already use; if it is missing the map still works, it
+  # simply has no land.
+  shoreline: shoreline/ne_10m_land/ne_10m_land.shp
+  land: '#3a4048'
+  land_edge: '#7f8c99'
+  ocean: '#1b2530'
+
+  # Vertex-dropping tolerance in degrees, applied after clipping to the domain.
+  # 0 keeps every vertex; higher is coarser and lighter. It is scaled up
+  # automatically for wide domains, so this is the tolerance at a domain about
+  # 25 degrees across and the whole world is simplified ~14x harder.
+  #
+  # The harbour map is a WORLD map that gets zoomed in to a single port, and a
+  # plotly layer is static -- it cannot gain detail on the way in -- so the two
+  # knobs below are set for the zoomed-in end, not the zoomed-out one. The
+  # outline crosses the browser socket on every rerun, so they are also what
+  # decides how heavy the map feels. Measured on ne_10m_land, whole world:
+  #
+  #     simplify  budget    vertices   payload
+  #     0.02       6000         2999      62 kB   (coarse: islands disappear)
+  #     0.01      40000        16577     342 kB
+  #     0.005     40000        34100     702 kB   <- shipped
+  #     0.0025    80000        63223    1297 kB
+  #
+  # Turn simplify DOWN for more detail, and keep vertex_budget above the
+  # vertex count it produces: the budget only ever coarsens, so leaving it low
+  # silently throws the extra detail away again.
+  simplify: 0.005
+  vertex_budget: 40000
+
+  # The harbour markers. `harbour_focus` is the port you just picked from the
+  # dropdown: drawn over the top of the orange so a new arrival is findable
+  # among a dozen already-chosen ports, and it is what the map is framed on.
+  # Three states, three hues, deliberately.
+  harbour: '#8b98a5'
+  harbour_focus: '#d41159'
+  harbour_selected: '#f39c12'
+
+# ---------------------------------------------------------------------------
+# A namelist preview -- INERT, see the notes at the foot of this file
+# ---------------------------------------------------------------------------
+editor:
+  own_box: '#2ecc71'          # the domain THIS namelist defines (_a_Grafi)
+  own_box_fill: 0.12
+  graph_box: '#2193b0'        # a domain inherited through `graph:`
+  graph_box_fill: 0.10
+  forbidden: '#e74c3c'        # forbidden-area polygons
+  forbidden_fill: 0.30
+  departure: '#f39c12'        # any CSS colour; the pin is drawn, not fetched
+  arrival: '#2c3e50'
+  waypoint: '#2193b0'         # the dashed line between the endpoints
+
+  # The node grid of an _a_Grafi draft: the mesh `extremes` and `invDx`
+  # describe, drawn inside the bounding box. It is a layer like any other, so
+  # the map's layer control switches it off; these keys decide how it looks.
+  grid: '#9fb3c8'
+  grid_opacity: 0.35          # faint on purpose - it is context, not the answer
+  grid_radius: 1.2            # marker radius in px
+  # Where the page's "Grid nodes drawn" slider starts. A real domain has tens
+  # or hundreds of thousands of nodes, so the mesh is decimated on BOTH axes
+  # until at most this many markers are left; the caption under the map always
+  # reports the true node count.
+  grid_max_nodes: 2000
+
+# ---------------------------------------------------------------------------
+# Isolines -- INERT, see the notes at the foot of this file
+# ---------------------------------------------------------------------------
+# The pre-computed contours _e_Visualizzazioni writes as <objective>.csv. Each
+# objective is its own layer in the map's layer control, drawn in that
+# objective's route colour below.
+isolines:
+  show: true        # false: the layers exist but start unticked
+  labels: true      # the contour value, drawn on the line itself
+  opacity: 0.5      # the contours sit on top of the routes, so keep them faint
+  weight: 1.2       # line width in px; the routes are drawn at 3
+  size: 11          # label font size, px
+  halo: '#10161f'   # outline behind the label text, so it reads over land too
+
+# ---------------------------------------------------------------------------
+# Routes -- INERT, see the notes at the foot of this file
+# ---------------------------------------------------------------------------
+# `dash` is an SVG dash pattern ('' for a solid line); `plotly_dash` is one
+# of solid / dot / dash / longdash / dashdot. Colours and dashes match
+# _e_Visualizzazioni so a route looks the same here as in the figures the
+# pipeline writes.
+routes:
+  dist:
+    colour: '#1E90FF'
+    dash: '1, 6'
+    plotly_dash: dot
+    label: 'Least distance (GDT)'
+  time:
+    colour: '#FF0000'
+    dash: '10, 6'
+    plotly_dash: dash
+    label: 'Least duration'
+  CO2t:
+    colour: '#008000'
+    dash: ''
+    plotly_dash: solid
+    label: 'Least CO2'
+
+# ---------------------------------------------------------------------------
+# Notes
+# ---------------------------------------------------------------------------
+# Only the `basemap` block above is read today, by the harbour-search GUI
+# (`GUI/core/utils.py` through `GUI/core/style.py`). The `editor`, `isolines` and
+# `routes` blocks are INERT: the front ends that read them were withdrawn for
+# the v7 release. They are kept, and are still declared in
+# `GUI/core/style.py:DEFAULTS`, as the record of what each layer is for and of
+# which colour it had -- `_e_Visualizzazioni/plot_graph_utils.py` keeps its
+# forbidden-area red in step with `editor.forbidden` for exactly that reason.
+# Deleting a key here changes nothing on screen; it only loses the record.

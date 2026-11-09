@@ -1,0 +1,14 @@
+model:
+   type:   # mandatory field: motorboat, sailboat, WASP
+   method: eval # LUT or eval
+engine:
+   Vmax_kts:  # kts (analytic only)
+   P_aux:  # Auxiliary engine power [kWh]
+   SFOC_aux:  # Auxiliary engine SFOC [g/kWh]
+   E_F_aux:  # Auxiliary engine emission factor [g/g]
+symbolic_model: # todo use this section (revise names) to store expressions
+   is_input_scaled: # If True in/out values of the functions get normalised in [0, 1] using Utilita/LUTScalerClass.py
+   f: # STW expression as function of xi, needed for VISIR-2
+   g: # CO2rate expression as function of xi, needed for VISIR-2
+   g_given_STW: # CO2rate expression as function of xi and STW. Reserved: VISIR-2 runs in speed-loss mode only, so this is unused until sea margin returns
+   Load_given_STW:  # Load expression as function of xi and STW. Reserved: unused in speed-loss mode, kept for the future sea-margin mode

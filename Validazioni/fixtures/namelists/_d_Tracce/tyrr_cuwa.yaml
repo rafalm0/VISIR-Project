@@ -1,0 +1,24 @@
+ETD: 2022-01-09T03:00:00Z
+power_levels:
+   chi_values: (.7,.8, .9)
+VesselFunEval:
+  deltaMethod: it
+  EvalType: n
+  IterNumArcsin: 1
+endpoints: portCodes
+forcing:
+  current: 1
+  stokes: 0
+  wave: 1
+  wind: 0
+graph: Tyrrhenian
+portCodes:
+  arrival: FRTLN
+  start: ITPTO
+run: ptorres_toulon
+timeGrid:
+  Ntau: 40
+  Dtau: 30
+vessel: unizd_Ferry
+dep_delays: 0 # np.arange(0, 8758, 24) # every day 
+profiling: 1

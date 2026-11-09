@@ -1,0 +1,18 @@
+ATD: 2022-01-09T03:00:00Z
+power_levels:
+   chi_values: (.7,.8, 1)
+VesselFunEval:
+  deltaMethod: it
+  EvalType: n
+  IterNumArcsin: 1
+forcing:
+  current: 1
+  stokes: 0
+  wave: 1
+  wind: 0
+graph: Tyrrhenian
+timeGrid:
+  Ntau: 40
+  Dtau: 30
+vessel: unizd_Ferry
+profiling: 1

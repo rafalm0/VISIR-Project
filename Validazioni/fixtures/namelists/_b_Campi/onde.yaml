@@ -1,0 +1,25 @@
+graph: elba # Select a filename (without extension) from __namelist/_a_Grafi/
+forcing: # Environmental fields to be used (0 = disabled, 1 = enabled)
+  current: 0  # Sea surface velocity (magnitude and direction)
+  wave: 1  # Significant wave height and direction
+  wind: 0  # Wind speed and direction
+Sint: 0 # Spatial interpolation method (0 = mean of head/tail values for faster processing, 1 = bilinear interpolation)
+anlt_flag: 0 # Enable analytical benchmark preparation (0 = off, 1 = on)
+startTime: 2022-11-21T00:00:00Z # Initial timestamp for cropping environmental fields (format: 'YYYY-MM-DDThh:mm:ssZ')
+n_days: 1  # Number of days of environmental data to process, starting from startTime
+forcing_fileNames: # Enter below paths to netCDF files (relative to __data/envFields/<forcing>)
+  current:
+  wave: tyrr_wave.nc
+  wind:
+forcing_varNames:
+  wave_height: VHM0 # CMEMS wave
+  wave_direction: VMDR # CMEMS wave
+  wind_U10M: U10M # ECMWF wind
+  wind_V10M: V10M # ECMWF wind
+  curr_U: uo # CMEMS curr
+  curr_V: vo # CMEMS curr
+forcing_frequency: # Number of files per day for each forcing. Legacy parameter - not to be changed
+  current: 1
+  wave: 1
+  wind: 1
+profiling: 0 # Enable profiling of VISIR-2 submodules. Generates a Performance.csv file in the __product folder.

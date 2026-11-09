@@ -1,0 +1,15 @@
+productName: 'Aegean'
+extremes:
+   latMin: 35.1
+   latMax: 38.1
+   lonMin: 23.1
+   lonMax: 28.5
+geometry:
+   nu: 5
+   invDx: 14.84
+prune_collinear: 1
+bathymetry:
+   file_name: MED_BS_EMODNET2020_s27.4n48.5w-9.e45.nc
+   var_name: 'elevation' # elevation, depht
+   maxDraught: 6
+   check_coast: 1

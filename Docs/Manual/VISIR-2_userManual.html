@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<!--
+  VISIR-2 User Manual - GENERATED FILE, DO NOT EDIT.
+
+  Source:  Docs/Manual/source/*.md      start at source/README.md
+  Rebuild: python Docs/Manual/src/build_manual.py
+  Verify:  python Docs/Manual/src/build_manual.py --check    exit 0 = up to date
+
+  Styles are in Docs/Manual/assets/manual.css, behaviour in
+  assets/manual-nav.js and assets/manual-copy.js, figures in images/.
+  Edits made here are lost on the next rebuild.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>VISIR-2 User Manual</title>
+    <link rel="stylesheet" href="assets/manual.css">
+  </head>
+  <body>
+    <div id="wrap">
+      <div id="side">
+        <div class="logos">
+          <img src="images/visir2-logo.png" alt="VISIR-2 logo">
+          <img class="cmcc" src="images/cmcc-logo.png" alt="CMCC logo">
+        </div>
+        <div class="brand">VISIR-2 User Manual</div>
+        <input type="checkbox" id="menu" hidden>
+        <label class="toggle" for="menu">&#9776; Contents</label>
+        <div id="nav-list">
+          <a class="lvl2" href="#1-scope-of-the-model">1. Scope of the model</a>
+          <a class="lvl2" href="#2-name-of-the-model">2. Name of the model</a>
+          <a class="lvl2" href="#3-scope-of-this-manual">3. Scope of this manual</a>
+          <a class="lvl2" href="#4-software-licence">4. Software Licence</a>
+          <a class="lvl2" href="#5-requirements-and-installation">5. Requirements and installation</a>
+          <a class="lvl2" href="#6-suite-overall-structure">6. Suite overall structure</a>
+          <a class="lvl2" href="#7-quick-run">7. Quick run</a>
+          <a class="lvl2" href="#8-detailed-run-information">8. Detailed Run Information</a>
+          <a class="lvl2" href="#8-suite-s-modules">9. Module feature descriptions</a>
+          <a class="lvl3" href="#8-1-a-grafi">9.1  _a_Grafi</a>
+          <a class="lvl3" href="#8-2-b-campi">9.2 _b_Campi</a>
+          <a class="lvl3" href="#8-3-c-pesi">9.3  _c_Pesi</a>
+          <a class="lvl3" href="#8-4-d-tracce">9.4 _d_Tracce</a>
+          <a class="lvl3" href="#8-5-e-visualizzazioni">9.5 _e_Visualizzazioni</a>
+          <a class="lvl3" href="#8-6-navi">9.6  Navi</a>
+          <a class="lvl3" href="#8-7-gui">9.7  GUI</a>
+          <a class="lvl2" href="#9-validation">10. Validation</a>
+          <a class="lvl2" href="#10-contacts-bug-reports">11. Contacts</a>
+          <a class="lvl3" href="#10-1-developers">11.1 Developers</a>
+          <a class="lvl3" href="#10-2-post-address">11.2 Post address</a>
+          <a class="lvl3" href="#10-3-updates">11.3 Updates</a>
+          <a class="lvl2" href="#11-references">12. References</a>
+        </div>
+      </div>
+      <main>
+        <h1 id="top">VISIR-2 User Manual</h1>
+        <p>Authors: Gianandrea Mannarini, Mario Leonardo Salinas</p>
+        <p>Date: 2026-09-29</p>
+        <nav class="doc-toc">
+          <ol class="toc">
+            <li class="toc-row"><a href="#1-scope-of-the-model">1. Scope of the model</a></li>
+            <li class="toc-row"><a href="#2-name-of-the-model">2. Name of the model</a></li>
+            <li class="toc-row"><a href="#3-scope-of-this-manual">3. Scope of this manual</a></li>
+            <li class="toc-row"><a href="#4-software-licence">4. Software Licence</a></li>
+            <li class="toc-row"><a href="#5-requirements-and-installation">5. Requirements and installation</a></li>
+            <li class="toc-row"><a href="#6-suite-overall-structure">6. Suite overall structure</a></li>
+            <li class="toc-row"><a href="#7-quick-run">7. Quick run</a></li>
+            <li class="toc-row"><a href="#8-detailed-run-information">8. Detailed Run Information</a></li>
+            <li class="toc-row"><a href="#8-suite-s-modules">9. Module feature descriptions</a></li>
+            <li class="toc-row toc-sub"><a href="#8-1-a-grafi">9.1  _a_Grafi</a></li>
+            <li class="toc-row toc-sub"><a href="#8-2-b-campi">9.2 _b_Campi</a></li>
+            <li class="toc-row toc-sub"><a href="#8-3-c-pesi">9.3  _c_Pesi</a></li>
+            <li class="toc-row toc-sub"><a href="#8-4-d-tracce">9.4 _d_Tracce</a></li>
+            <li class="toc-row toc-sub"><a href="#8-5-e-visualizzazioni">9.5 _e_Visualizzazioni</a></li>
+            <li class="toc-row toc-sub"><a href="#8-6-navi">9.6  Navi</a></li>
+            <li class="toc-row toc-sub"><a href="#8-7-gui">9.7  GUI</a></li>
+            <li class="toc-row"><a href="#9-validation">10. Validation</a></li>
+            <li class="toc-row"><a href="#10-contacts-bug-reports">11. Contacts</a></li>
+            <li class="toc-row toc-sub"><a href="#10-1-developers">11.1 Developers</a></li>
+            <li class="toc-row toc-sub"><a href="#10-2-post-address">11.2 Post address</a></li>
+            <li class="toc-row toc-sub"><a href="#10-3-updates">11.3 Updates</a></li>
+            <li class="toc-row"><a href="#11-references">12. References</a></li>
+          </ol>
+        </nav>
+        <!-- 1. Scope of the model =========================================== -->
+        <h2 id="1-scope-of-the-model"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>1. Scope of the model<a class="anchor" href="#1-scope-of-the-model" aria-hidden="true">#</a></h2>
+        <p>VISIR-2 is a numerical model designed for calculating optimal ship tracks. It serves the purpose of identifying the most efficient routes in relation to environmental factors such as the sea state, the sea currents, or the winds. Presently, the optimization objective can be voyage length, duration, or overall CO2 emissions. The numerical scheme relies on a dynamic graph-search method. Ship performance is represented using look-up tables, B-splines or neural networks. Time and emissions savings are evaluated with respect to the least-distance route.</p>
+        <!-- 2. Name of the model ============================================ -->
+        <h2 id="2-name-of-the-model"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>2. Name of the model<a class="anchor" href="#2-name-of-the-model" aria-hidden="true">#</a></h2>
+        <p>VISIR (pronounced [vi'zi:r]) is an acronym and stands for "discoVerIng Safe and effIcient Routes." The term "visir" also holds significance in Italian, translating to "vizier." In the historical Arab context, a vizier was a prominent political advisor, carrying connotations of "decision" and "support." This linguistic connection led us to choose "VISIR" as an apt name for a decision support system for navigation. The word "VISIR" has been a registered trademark of CMCC since 2015 (<a href="https://www.tmdn.org/tmview/#/tmview" target="_blank" rel="noopener noreferrer">https://www.tmdn.org/tmview/#/tmview</a>).</p>
+        <p>The VISIR-2 name refers to a Python-coded model, in contrast to VISIR-1 which is a Matlab-coded one. However, both models share the approach of using a graph-search method for computing optimal paths for ships.</p>
+        <!-- 3. Scope of this manual ========================================= -->
+        <h2 id="3-scope-of-this-manual"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>3. Scope of this manual<a class="anchor" href="#3-scope-of-this-manual" aria-hidden="true">#</a></h2>
+        <p>This manual is intended to support users in the installation and first execution of VISIR-2 code. It encompasses installation instructions, a description of the suite's structure, and guidance for operating the software. It also provides some additional information for customisations and further development. For the initial setup, we recommend focusing on Sections <a class="xref" href="#5-requirements-and-installation">5</a> to <a class="xref" href="#7-quick-run">7</a> of this manual. A video tutorial is available at <a href="https://www.youtube.com/watch?v=vI5CWTBk6EI&amp;t=2s" target="_blank" rel="noopener noreferrer">https://www.youtube.com/watch?v=vI5CWTBk6EI&amp;t=2s</a> A webpage with an interactive version of this manual and additional resources is available at <a href="https://cmcc-foundation.github.io/visir2-docu/" target="_blank" rel="noopener noreferrer">https://cmcc-foundation.github.io/visir2-docu/</a>.</p>
+        <!-- 4. Software Licence ============================================= -->
+        <h2 id="4-software-licence"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>4. Software Licence<a class="anchor" href="#4-software-licence" aria-hidden="true">#</a></h2>
+        <p>The software of VISIR-2 is released under a GPL v.3 licence (<a href="https://www.gnu.org/licenses/gpl-3.0.en.html" target="_blank" rel="noopener noreferrer">https://www.gnu.org/licenses/gpl-3.0.en.html</a>).</p>
+        <p><strong>Disclaimer</strong>: CMCC accepts no liability for any damage or loss to the environment, property, or persons arising from the use of ship routes computed by VISIR-2.</p>
+        <!-- 5. Requirements and installation ================================ -->
+        <h2 id="5-requirements-and-installation"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>5. Requirements and installation<a class="anchor" href="#5-requirements-and-installation" aria-hidden="true">#</a></h2>
+        <p>The only required software to run VISIR-2 is the <a href="https://anaconda.org/" target="_blank" rel="noopener noreferrer">Conda</a> environment and package manager.</p>
+        <p>A single Conda environment file, <code>visir-venv.yaml</code>, is included with the source code. It lists all necessary dependencies for running VISIR-2.</p>
+        <p>The initial step involves installing the virtual environment, via:</p>
+        <p><code class="cmd">conda env create -f visir-venv.yaml</code></p>
+        <p>Then activate it, in every new console session:</p>
+        <p><code class="cmd">conda activate visir-venv</code></p>
+        <p>If you run VISIR-2 from a console, you must ensure that the absolute path to your local repository copy is added as an environment variable. This can be achieved as follows:</p>
+        <p>On Unix systems:</p>
+        <p><code class="cmd">export PYTHONPATH=$(pwd)</code> or <code class="cmd">export PYTHONPATH=/path/to/VISIR-2</code></p>
+        <p>On Windows systems:</p>
+        <p><code class="cmd">set PYTHONPATH=%CD%</code> or <code class="cmd">set PYTHONPATH=C:\path\to\VISIR-2</code></p>
+        <p>To upgrade an existing installation, recreate the environment rather than updating it in place:</p>
+        <p><code class="cmd">conda env remove -n visir-venv</code></p>
+        <p><code class="cmd">conda env create -f visir-venv.yaml</code></p>
+        <!-- 6. Suite overall structure ====================================== -->
+        <h2 id="6-suite-overall-structure"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>6. Suite overall structure<a class="anchor" href="#6-suite-overall-structure" aria-hidden="true">#</a></h2>
+        <p>The principal modules in the VISIR-2 workflow are:</p>
+        <p><code>_a_Grafi</code>, <code>_b_Campi</code>, <code>_d_Tracce</code>, <code>_e_Visualizzazioni</code></p>
+        <p>The graph grids are created in _a_Grafi, the environmental fields are preprocessed in _b_Campi and then used for graph weight computation. They flow into _d_Tracce for the computation of the optimal ship paths, with _e_Visualizzazioni rendering the results.</p>
+        <figure id="fig-1" style="--w:82.2%">
+          <img src="images/fig1-module-structure.png" alt="Fig.1 - The VISIR-2 workflow" loading="lazy">
+          <figcaption><strong>Fig.1</strong> The VISIR-2 workflow. The blocks with the thicker frame must be run by the end-user. The other blocks should be edited for an advanced use of VISIR-2. The wavy arrow indicates the code flow.</figcaption>
+        </figure>
+        <p>In the installation folder, you will notice the presence of three directories (<a class="xref" href="#fig-2">Fig.2</a>):</p>
+        <p><code>__data, __namelist, __product</code></p>
+        <figure id="fig-2" style="--w:22.2%">
+          <img src="images/fig2-suite-folders.png" alt="Fig.2 - three relevant folders within the VISIR-2 suite" loading="lazy">
+          <figcaption><strong>Fig.2</strong> Three relevant folders within the VISIR-2 suite.</figcaption>
+        </figure>
+        <p>The first directory contains raw environmental data and a port code database, the second one includes namelists required to execute each VISIR-2 module, and the third one holds the outcomes of VISIR-2 processing. Additionally, the <code>__product</code> folder contains a copy of the actual namelists used for execution.</p>
+        <p>Both the <code>__namelist</code> and <code>__product</code> folders are organised into subfolders named after the main VISIR-2 modules.</p>
+        <p>Note that <code>_c_Pesi</code> has its own namelist even though it is never run directly: it is automatically invoked by <code>_d_Tracce</code>.</p>
+        <p>Each of the <code>__namelist</code> subfolders, except <code>Analitiche</code>, contains a <code>template_*.yaml</code> file. It provides a guidance for the actual namelists to be filled by the user.</p>
+        <p>The core VISIR-2 outputs are located in <code>__product/_d_Tracce/&lt;run_folder&gt;/</code> and are:</p>
+        <ul class="man">
+          <li><span class="mk">●</span><code>Solutions.*</code>         : a table of key metrics for the selected routes</li>
+          <li><span class="mk">●</span><code>*_voyageplan.*:</code> set of files detailing the sequence of route waypoints, ship kinematics, and corresponding environmental information. A file exists for each optimization objective. The voyage plans are saved in both <code>xml</code> and <code>json</code> format.</li>
+        </ul>
+        <p>Additionally, there are supplementary VISIR-2 modules:</p>
+        <p><code>Navi</code>, <code>GUI</code>, <code>Utilita</code>, <code>Validazioni</code></p>
+        <!-- 7. Quick run ==================================================== -->
+        <h2 id="7-quick-run"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>7. Quick run<a class="anchor" href="#7-quick-run" aria-hidden="true">#</a></h2>
+        <p>Execute following steps.</p>
+        <ol class="man">
+          <li><span class="mk">1.</span>Download the required input data and namelists from  <a href="https://doi.org/10.5281/zenodo.23018319" target="_blank" rel="noopener noreferrer">https://doi.org/10.5281/zenodo.23018319</a></li>
+          <li><span class="mk">2.</span>Expand the zip and install the contents into your VISIR-2 folder</li>
+          <li>
+            <span class="mk">3.</span>Activate the Conda environment and set <code>PYTHONPATH</code> to the repository root (<a class="xref" href="#5-requirements-and-installation">Sect.5</a>), then run the MAIN_*.py files in each of the modules, i.e.:
+            <pre class="code">       conda activate visir-venv
+       export PYTHONPATH=$(pwd)
+       python _a_Grafi/MAIN_Grafi.py
+       python _b_Campi/MAIN_Campi.py
+       python _d_Tracce/MAIN_Tracce.py
+       python _e_Visualizzazioni/MAIN_Visualizzazioni.py</pre>
+          </li>
+          <li>
+            <span class="mk">4.</span>Explore the output in the <code>__product</code> folder:
+            <ul class="man">
+              <li><span class="mk">●</span>Voyageplans</li>
+              <li><span class="mk">●</span>Metrics</li>
+              <li><span class="mk">●</span>Maps</li>
+              <li><span class="mk">●</span>Profile plots</li>
+            </ul>
+          </li>
+        </ol>
+        <!-- 8. Detailed Run Information ===================================== -->
+        <h2 id="8-detailed-run-information"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>8. Detailed Run Information<a class="anchor" href="#8-detailed-run-information" aria-hidden="true">#</a></h2>
+        <p>For VISIR-2 runs in customized regions and using own environmental and vessel information, do the following:</p>
+        <ol class="man">
+          <li>
+            <span class="mk">1.</span>To download the required input data, your approach will depend on whether you want a) to reproduce the results of paper <a class="xref" href="#ref-1">[1]</a> or b) run the model with a new configuration. Here is how you can do it:
+            <p class="cont">For a) download data from <a href="https://doi.org/10.5281/zenodo.10674079" target="_blank" rel="noopener noreferrer">https://doi.org/10.5281/zenodo.10674079</a></p>
+            <p class="cont">For b) download:</p>
+            <ul class="man">
+              <li><span class="mk">●</span>bathymetry (recommended source: <a href="https://www.gebco.net/" target="_blank" rel="noopener noreferrer">GEBCO</a>, 2D netcdf for user-defined areas)</li>
+              <li><span class="mk">●</span>marine fields: with waves as a minimum (recommended choice: <a href="https://marine.copernicus.eu/" target="_blank" rel="noopener noreferrer">Copernicus Marine Service</a> fields)</li>
+              <li><span class="mk">●</span>Shoreline (e.g. from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a><sup class="fnref" id="fnref-1"><a href="#fn-1">1</a></sup>) used just for visualisation purposes</li>
+            </ul>
+          </li>
+          <li>
+            <span class="mk">2.</span>Execute:
+            <p class="cont">i) Duplicate the template file located in the <code>__namelist/_a_Grafi</code> subfolder  (both <code>.yaml</code> and<code>.yml</code> file formats are supported). Each namelist includes inline documentation of the meaning and available options for each key.    Note: the original <code>template_*.yaml</code> files in the <code>__namelist</code> subfolders must be left untouched and the filename must not include the <code>template</code> string.</p>
+            <p class="cont">ii)  Fill the duplicated namelist file by following the provided inline instructions. Note: all valued variables in the template must be also filled in its copy.</p>
+            <p class="cont">iii) Run  <code>MAIN_Grafi.py</code></p>
+          </li>
+          <li>
+            <span class="mk">3.</span>As step 2 but for <code>_b_Campi</code>
+            <p class="cont">Note: It is recommended to use a single file containing all time steps of the environmental field of interest, rather than separate files for each time step. Please refer to <code>_b_Campi/readEnvFields.py</code> (<code>get_readNetCDF</code> function) for guidance.</p>
+          </li>
+          <li><span class="mk">4.</span>Do not manually run <code>_c_Pesi</code>. Rather, do as step 2 but for <code>_d_Tracce.</code> If dealing with harbour codes<sup class="fnref" id="fnref-2"><a href="#fn-2">2</a></sup> in the corresponding namelist, launching <code>MAIN_search_harbours_DB.py</code> in the <code>GUI</code> module is recommended.</li>
+          <li><span class="mk">5.</span>As step 2 but for <code>_e_Visualizzazioni</code></li>
+          <li>
+            <span class="mk">6.</span>Explore the output:
+            <ul class="man">
+              <li><span class="mk">●</span>Voyageplans</li>
+              <li><span class="mk">●</span>Metrics</li>
+              <li><span class="mk">●</span>Maps</li>
+              <li><span class="mk">●</span>Profile plots</li>
+            </ul>
+          </li>
+        </ol>
+        <p>Non-interactive runs: every MAIN_*.py accepts a --job/-j &lt;namelist&gt; argument, so the steps above can be scripted without the interactive job picker. For example:</p>
+        <pre class="code">    python _a_Grafi/MAIN_Grafi.py --job Tyrrhenian
+    python _d_Tracce/MAIN_Tracce.py --job alboran_cuwi</pre>
+        <p>Omitting the flag falls back to the legacy interactive picker. Pass -h to any of them for its argument summary.</p>
+        <p>The <code>Navi</code> and <code>GUI</code> modules are driven differently: <code>MAIN_vesselModels_identify.py</code> reads the variables set at the top of the script itself, and <code>MAIN_search_harbours_DB.py</code> simply opens the harbour-search interface.</p>
+        <p>Note that two launching modes are available (demonstrated below using the <code>_a_Grafi</code> module):</p>
+        <ul class="man">
+          <li>
+            <span class="mk">●</span><strong>Interactive mode</strong> (launches a namelist picker interface):
+            <pre class="code">    python _a_Grafi/MAIN_Grafi.py</pre>
+          </li>
+          <li>
+            <span class="mk">●</span><strong>Direct submission</strong> (specifies a parameter file directly):
+            <pre class="code">    python _a_Grafi/MAIN_Grafi.py --job &lt;namelist&gt;</pre>
+          </li>
+        </ul>
+        <p>To inspect supported arguments:</p>
+        <pre class="code">    python _a_Grafi/MAIN_Grafi.py -h</pre>
+        <!-- 9. Module feature descriptions ================================== -->
+        <h2 id="8-suite-s-modules"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>9. Module feature descriptions<a class="anchor" href="#8-suite-s-modules" aria-hidden="true">#</a></h2>
+        <p>VISIR-2 comprises four main modules operating in a cascade (<code>_a_Grafi</code>, <code>_b_Campi</code>, <code>_d_Tracce</code>, <code>_e_Visualizzazioni</code>), interacting with two additional modules (<code>Navi</code>, <code>_c_Pesi</code>), as illustrated in <a class="xref" href="#fig-1">Fig.1</a>.</p>
+        <p>The additional modules are automatically invoked by the primary ones. Advanced users can make use of the additional modules for further customizations.</p>
+        <p>The namelists of most modules include an option for performance profiling.</p>
+        <p>Each module includes a <code>MAIN_*.py</code> file where execution initiates and concludes. These modules log their input conditions into specific <code>yaml</code> files, which are stored in the <code>__product</code> folder.</p>
+        <p>Additional details about the VISIR-2 modules are provided in the subsequent subsections. For more in-depth information, please refer to the reference paper on VISIR-2 (<a class="xref" href="#ref-1">[1]</a> in <a class="xref" href="#11-references">Sect.12</a>).</p>
+        <h3 id="8-1-a-grafi"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>9.1  _a_Grafi<a class="anchor" href="#8-1-a-grafi" aria-hidden="true">#</a></h3>
+        <p>VISIR-2, like VISIR-1, is based on a graph-search method, making the availability of a graph a fundamental requirement for running the software. A graph consists of a set of nodes and edges connecting all or (more commonly) a subset of them. The <code>_a_Grafi</code> module builds this graph with a node spacing of <code>invDx</code> and a connectivity of <code>nu</code>, where <code>nu</code> defines the maximum number of hops an edge can span. A bathymetric map is utilised to account for the under keel clearance of the vessel. Edges leading to navigation in overly shallow waters (i.e., with a depth lower than <code>maxDraught</code>) are pruned from the graph. Additionally, the graph domain can be further screened for a minimum offshore distance (set by the <code>minCoastDistance</code> key) or for static regions to be avoided during navigation (such as Traffic Separation Schemes, marine protected areas, offshore wind farms or similar, as set by <code>forbidden_area_polygon</code> - see <a class="xref" href="#fig-3">Fig.3</a>).</p>
+        <figure id="fig-3" style="--w:60.6%">
+          <img src="images/fig3-forbidden-area.png" alt="Fig.3 - Forbidden area and minimum offshore distance" loading="lazy">
+          <figcaption><strong>Fig.3</strong> Spatial domain screening showing available navigation graph nodes (purple dots), constrained by a forbidden area polygon (red) and a <code>minCoastDistance</code> of 4nmi</figcaption>
+        </figure>
+        <p>A console output from  <code>_a_Grafi</code> is shown in <a class="xref" href="#fig-4">Fig.4</a>.</p>
+        <figure id="fig-4" style="--w:96.6%">
+          <img src="images/fig4-grafi-console.png" alt="Fig.4 - _a_Grafi console output during execution" loading="lazy">
+          <figcaption><strong>Fig.4</strong> _a_Grafi console output during execution.</figcaption>
+        </figure>
+        <h3 id="8-2-b-campi"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>9.2 _b_Campi<a class="anchor" href="#8-2-b-campi" aria-hidden="true">#</a></h3>
+        <p>The purpose of this module is to perform spatial interpolation of environmental fields to the graph grid. Users can choose the fields of interest (such as waves, currents, or winds) and specify the desired spatial interpolation method (either calculating the mean of edge head/tail field values or using bilinear interpolation at the edge barycentre) through the <code>Sint</code> parameter. The beginning of the console output of <code>_b_Campi</code> is shown in <a class="xref" href="#fig-5">Fig.5</a>.</p>
+        <figure id="fig-5" style="--w:97.6%">
+          <img src="images/fig5-campi-console.png" alt="Fig.5 - _b_Campi console output during execution" loading="lazy">
+          <figcaption><strong>Fig.5</strong> _b_Campi console output during execution.</figcaption>
+        </figure>
+        <h3 id="8-3-c-pesi"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>9.3  _c_Pesi<a class="anchor" href="#8-3-c-pesi" aria-hidden="true">#</a></h3>
+        <p>This module is responsible for evaluating the edge weights to be subsequently used by the shortest path algorithms in <code>_d_Tracce</code>. These weights include sailing time and CO2 mass flow. Sailing time depends on both edge length and vessel speed. The latter is determined by the vessel performance model (provided by the <code>Navi</code> module) and the actual environmental conditions. It is important to note that manual run of <code>_c_Pesi</code> is not required, as it is automatically invoked during the execution of <code>_d_Tracce.</code></p>
+        <h3 id="8-4-d-tracce"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>9.4 _d_Tracce<a class="anchor" href="#8-4-d-tracce" aria-hidden="true">#</a></h3>
+        <p>This module is responsible for calculating the shortest paths, producing routes with the least length, duration, or CO2 emissions. To utilise this module, users must specify the vessel under consideration, departure and arrival locations of the route, departure date and time, the environmental fields to be considered, the designated graph. The departure and arrival locations can be specified either by geographical coordinates or by international seaport codes. The latter can be found through a GUI, as shown in <a class="xref" href="#fig-6">Fig.6</a>. It is launched by <code>MAIN_search_harbours_DB.py</code>.</p>
+        <figure id="fig-6" style="--w:97.1%">
+          <img src="images/fig6-harbour-gui.png" alt="Fig.6 - harbour-search GUI from MAIN_search_harbours_DB.py" loading="lazy">
+          <figcaption><strong>Fig.6</strong> GUI launched by MAIN_search_harbours_DB.py.</figcaption>
+        </figure>
+        <p>The console output of <code>_d_Tracce</code> appears as shown in <a class="xref" href="#fig-7">Fig.7</a>.</p>
+        <figure id="fig-7" style="--w:96.5%">
+          <img src="images/fig7-tracce-console.png" alt="Fig.7 - _d_Tracce console output during execution" loading="lazy">
+          <figcaption><strong>Fig.7</strong> _d_Tracce console output during execution.</figcaption>
+        </figure>
+        <p>This module generates an output file, <code>Solutions.csv</code>, containing metrics for the optimal routes, and other files corresponding to voyage plans in various formats.</p>
+        <p>The two formats employed by VISIR-2 for storing voyage plans across different routes are selected based on their complementary features. The XML output facilitates rich metadata and adheres to strict schema validation, making it suitable for evolving into a standard format for route exchange. On the other hand, the JSON output, being less verbose, is better suited for human readability. It serves as a standard format in various environments, including the pandas library in Python. A JSON-to-RTZ conversion library is also available in the VISIR-2 Zenodo community<sup class="fnref" id="fnref-3"><a href="#fn-3">3</a></sup>.</p>
+        <h3 id="8-5-e-visualizzazioni"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>9.5 _e_Visualizzazioni<a class="anchor" href="#8-5-e-visualizzazioni" aria-hidden="true">#</a></h3>
+        <p><code>_e_Visualizzazioni</code> is the VISIR-2 module responsible for presenting its results in graphical formats. It encompasses several common visualisation types: a georeferenced map displaying optimal tracks and environmental fields, linecharts illustrating the sequence of vessel or sea values along the tracks, and scatter diagrams offering an overview of key metrics for multiple tracks in a two-dimensional space with colour coding.</p>
+        <p>The console output of <code>_e_Visualizzazioni</code> may look like as in <a class="xref" href="#fig-8">Fig.8</a>.</p>
+        <figure id="fig-8" style="--w:96.3%">
+          <img src="images/fig8-visualizzazioni-console.png" alt="Fig.8 - _e_Visualizzazioni console output during execution" loading="lazy">
+          <figcaption><strong>Fig.8</strong> _e_Visualizzazioni console output during execution.</figcaption>
+        </figure>
+        <p>Beyond the latest available environmental field timestep, VISIR-2 does not extrapolate, instead holding the field constant (the <em>persistence hypothesis</em>). Which horizon binds first depends on two independent limits:</p>
+        <ul class="man">
+          <li><span class="mk">●</span>the <strong>forcing horizon</strong>, the last time step present in the input netCDF files;</li>
+          <li><span class="mk">●</span>the <strong>simulation horizon</strong>, <code>timeGrid.Ntau</code> × <code>timeGrid.Dtau</code> of the <code>_d_Tracce</code> namelist.</li>
+        </ul>
+        <p>A voyage longer than the shorter of the two is thus computed partly on frozen fields. This is misleading for a long overshoot, so <code>_e_Visualizzazioni</code> prints it on the output plots.</p>
+        <h3 id="8-6-navi"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>9.6  Navi<a class="anchor" href="#8-6-navi" aria-hidden="true">#</a></h3>
+        <p>The namelist within the <code>Navi</code> module serves as an interface for selecting the specific vessel performance model to be employed in the computations of <code>_c_Pesi</code> and subsequent modules.</p>
+        <p>Users have the option to either choose a pre-computed vessel response function from a range of providers or identify a new response function from an user-provided LUT.</p>
+        <p>The names of the pre-computed models (i.e., those used also in the <a class="xref" href="#ref-1">[1]</a> reference of this manual) read either <code>unige_*</code> or <code>unizd_*</code>.</p>
+        <p>If a new model is to be identified:</p>
+        <ol class="man">
+          <li>
+            <span class="mk">1)</span>Provide a LUT in the form of a <code>csv</code> file, with the following (case sensitive) headers:
+            <ol class="man">
+              <li>
+                <span class="mk">a)</span>If sailboat (see <a class="xref" href="#fig-9">Fig.9</a>):
+                <ol class="man">
+                  <li><span class="mk">i)</span>Vw [wind velocity in knots]</li>
+                  <li><span class="mk">ii)</span>alpha [true relative wind angle, corresponds to δi ]</li>
+                  <li><span class="mk">iii)</span>STW [speed through water in knots]</li>
+                  <li><span class="mk">iv)</span>leeway [leeway velocity in knots]</li>
+                </ol>
+              </li>
+              <li>
+                <span class="mk">b)</span>If motorboat:
+                <ol class="man">
+                  <li><span class="mk">i)</span>Hs [significant wave height in metre]</li>
+                  <li><span class="mk">ii)</span>alpha [true relative wave angle, corresponds to δa]</li>
+                  <li><span class="mk">iii)</span>Load [engine load factor in %]</li>
+                  <li><span class="mk">iv)</span>STW [speed through water in knots]</li>
+                  <li><span class="mk">v)</span>CO2rate [CO2 emission rates in tons per hour]</li>
+                </ol>
+              </li>
+            </ol>
+          </li>
+          <li>
+            <span class="mk">2)</span>In <code>Navi/MAIN_vesselModels_identify.py</code>, specify the following variables
+            <ul class="man">
+              <li><span class="mk">●</span><code>vessel_type</code>  (either motor or sail)</li>
+              <li><span class="mk">●</span><code>LUT_base_dir</code></li>
+              <li><span class="mk">●</span><code>filename</code></li>
+            </ul>
+          </li>
+          <li>
+            <span class="mk">3)</span>Run <code>Navi/MAIN_vesselModels_identify.py.</code>
+            <p class="cont">This generates:</p>
+            <ul class="man">
+              <li><span class="mk">●</span><code>__namelist/Navi/extra_&lt;filename&gt;.yaml</code></li>
+              <li><span class="mk">●</span><code>Navi/Bspline_models/extra_&lt;filename&gt;/*.bspline</code></li>
+              <li><span class="mk">●</span><code>Navi/LUT/extra_&lt;filename&gt;.csv</code></li>
+            </ul>
+          </li>
+        </ol>
+        <figure id="fig-9" style="--w:34.2%">
+          <img src="images/fig9-sailboat-lut.png" alt="Fig.9 - excerpt from a LUT for a sailboat" loading="lazy">
+          <figcaption><strong>Fig.9</strong> Excerpt from a LUT for a sailboat</figcaption>
+        </figure>
+        <h3 id="8-7-gui"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>9.7  GUI<a class="anchor" href="#8-7-gui" aria-hidden="true">#</a></h3>
+        <p>The <code>GUI</code> module hosts the interactive front-end of VISIR-2. It currently features  harbour selection only. The entry point is <code>GUI/MAIN_search_harbours_DB.py</code>, the interface already shown in <a class="xref" href="#fig-6">Fig.6</a>.</p>
+        <p>Unlike the pipeline modules, this entry point takes no namelist and no <code>--job</code> argument: it is a launcher. It checks that <code>PYTHONPATH</code> is set and that the interface's dependencies (<code>streamlit</code>, <code>plotly</code>, <code>streamlit_plotly_events</code>) are importable, then starts <code>GUI/core/HarbourSelection.py</code> as a Streamlit app in the browser, from the repository root so that the offline coastline under <code>__data/</code> is found.</p>
+        <p>In the interface, ports from the port-code database can be picked in two ways: by typing a name or a code in the search box, which matches either and narrows the list as you type, or by clicking a marker on the map; clicking a port that is already chosen removes it again. The selection builds a table of port code, port name, latitude and longitude, which are the values to be copied into the <code>_d_Tracce</code> namelist.</p>
+        <!-- 10. Validation ================================================== -->
+        <h2 id="9-validation"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>10. Validation<a class="anchor" href="#9-validation" aria-hidden="true">#</a></h2>
+        <p>This module handles both unit and integration testing. Software integrity is evaluated through hundreds of unit and functional tests across model operators. Integration testing compares model output against analytical shortest-path solutions in idealized environmental conditions (e.g., "cycloid" and "techy") as well as intercomparison benchmarks, including an MIT partial differential equation solver <a class="xref" href="#ref-5">[5]</a> and OpenCPN (<a href="https://opencpn.org/" target="_blank" rel="noopener noreferrer">https://opencpn.org/</a>).</p>
+        <p><code>pytest</code> is the canonical entry point for validations.</p>
+        <blockquote>
+<p>⚠ <strong>Runtime.</strong> Plain <code>pytest</code> triggers the full Validazioni pipeline: <strong>816 passed in about 17 minutes</strong> on a recent laptop, and longer on the first run, when the Zenodo archives still have to be downloaded. For day-to-day iteration use <code>pytest -m "not integration and not slow"</code> — <strong>794 passed, 22 deselected, ~1 minute</strong>. On Windows one further case is skipped, because peak-RAM profiling relies on the Unix-only <code>resource</code> module.</p>
+</blockquote>
+        <pre class="code">    # FAST: unit tests only (794 passed, ~1 minute, no network, no data).
+    # Use this for day-to-day iteration.
+    pytest -m "not integration and not slow"
+
+    # As above, plus the production-scale routing graphs (799 passed, ~1 minute).
+    pytest -m "not integration"
+
+    # FULL: unit tests + every short-run benchmark job (816 passed, ~17 minutes).
+    # Zenodo archives are downloaded on demand (cached under zenodo_download/)
+    # and namelists are cleaned up at session end.
+    pytest
+
+    # Only the Validazioni benchmark jobs (17 passed, ~20 minutes)
+    pytest -m integration
+
+    # Subset by name — e.g. only the VISIR2 Alboran benchmark
+    pytest -k Alboran
+
+    # Single file, verbose
+    pytest Validazioni/test_angular_utils.py -v</pre>
+        <p>To get the detailed logger trace for a specific run, opt in on the command line:</p>
+        <pre class="code">    pytest -m integration --log-cli-level=INFO</pre>
+        <p>The original interactive runner is still available and fully supported:</p>
+        <pre class="code">    python Validazioni/MAIN_Validazioni.py --job val   # non-interactive
+    python Validazioni/MAIN_Validazioni.py             # interactive job picker</pre>
+        <p>It ends with a per-comparison verdict table, an <code>N passed / M failed</code> count, and the aggregated <code>warn_once</code> counters (swallowed <code>MAIN_*</code> failures, namelist keys the template does not declare). If any benchmark did not pass it exits non-zero, so it is usable as a CI gate.</p>
+        <p>A benchmark case counts as passed only when the comparison against its reference actually ran and matched: a stage that produced no output, or a route whose duration is not a finite number, is reported as a failure.</p>
+        <p>Benchmark input data is downloaded on demand from the VISIR-2 Zenodo community and cached under <code>zenodo_download/</code>.</p>
+        <!-- 11. Contacts ==================================================== -->
+        <h2 id="10-contacts-bug-reports"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>11. Contacts<a class="anchor" href="#10-contacts-bug-reports" aria-hidden="true">#</a></h2>
+        <h3 id="10-1-developers"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>11.1 Developers<a class="anchor" href="#10-1-developers" aria-hidden="true">#</a></h3>
+        <table class="cols">
+          <tr>
+            <td><strong>Mario Leonardo Salinas</strong></td>
+            <td><strong>Lorenzo Carelli</strong></td>
+          </tr>
+          <tr>
+            <td>M. Sc. Computer Science</td>
+            <td>M. Sc. Environmental Engineering</td>
+          </tr>
+          <tr>
+            <td>Associate Scientist</td>
+            <td>Junior Research Associate</td>
+          </tr>
+          <tr>
+            <td>Active (v1, v2, v3, v4, v5, v6, v7)</td>
+            <td>Former (v1, v2)</td>
+          </tr>
+        </table>
+        <p>Under supervision by:</p>
+        <p class="centred"><strong>Gianandrea Mannarini</strong></p>
+        <p class="centred">PhD in Physics</p>
+        <p class="centred">Senior scientist</p>
+        <h3 id="10-2-post-address"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>11.2 Post address<a class="anchor" href="#10-2-post-address" aria-hidden="true">#</a></h3>
+        <p>For further information on VISIR-2 or to report bugs, please email:</p>
+        <p class="centred">Email: <a href="mailto:visir2-model@cmcc.it">visir2-model@cmcc.it</a></p>
+        <p class="centred">Tel: +39-0832-1902411</p>
+        <p class="centred">Global Coastal Ocean Division</p>
+        <p class="centred">Institute for Earth System Predictions</p>
+        <p class="centred">Fondazione Centro Euro-Mediterraneo sui Cambiamenti Climatici (CMCC)</p>
+        <p class="centred">via Marco Biagi 5</p>
+        <p class="centred">73100 Lecce</p>
+        <p class="centred">Italy</p>
+        <h3 id="10-3-updates"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>11.3 Updates<a class="anchor" href="#10-3-updates" aria-hidden="true">#</a></h3>
+        <p>In future we are going to post news, bug information, patches, and software updates at:</p>
+        <ul class="man">
+          <li><span class="mk">●</span><a href="https://cmcc-foundation.github.io/visir2-docu/docs/news.html" target="_blank" rel="noopener noreferrer">https://cmcc-foundation.github.io/visir2-docu/docs/news.html</a></li>
+          <li><span class="mk">●</span><a href="https://zenodo.org/communities/visir2/records" target="_blank" rel="noopener noreferrer">https://zenodo.org/communities/visir2/records</a></li>
+        </ul>
+        <!-- 12. References ================================================== -->
+        <h2 id="11-references"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>12. References<a class="anchor" href="#11-references" aria-hidden="true">#</a></h2>
+        <ol class="man">
+          <li id="ref-1"><span class="mk">1.</span>Mannarini, G., Salinas, M. L., Carelli, L., Petacco, N., and Orović, J.: VISIR-2: ship weather routing in Python, Geosci. Model Dev., 17, 4355–4382, DOI: <a href="https://doi.org/10.5194/gmd-17-4355-2024" target="_blank" rel="noopener noreferrer">10.5194/gmd-17-4355-2024</a> (2024)</li>
+          <li id="ref-2"><span class="mk">2.</span>Mannarini, G. and Salinas, M. L.: A ferry route in the Skagerrak optimised via VISIR-2 J. Phys.: Conf. Ser. 2867 012003, DOI: <a href="https://iopscience.iop.org/article/10.1088/1742-6596/2867/1/012003" target="_blank" rel="noopener noreferrer">10.1088/1742-6596/2867/1/012003</a> (2024)</li>
+          <li id="ref-3"><span class="mk">3.</span>Mannarini, G. and Carelli, L.: VISIR-1.b: ocean surface gravity waves and currents for energy-efficient navigation, Geosci. Model Dev., 12, 3449–3480, DOI: <a href="https://doi.org/10.5194/gmd-12-3449-2019" target="_blank" rel="noopener noreferrer">10.5194/gmd-12-3449-2019</a> (2019)</li>
+          <li id="ref-4"><span class="mk">4.</span>Mannarini, G., Pinardi, N., Coppini, G., Oddo, P., and Iafrati, A.: VISIR-I: small vessels – least-time nautical routes using wave forecasts, Geosci. Model Dev., 9, 1597–1625, DOI: <a href="https://doi.org/10.5194/gmd-9-1597-2016" target="_blank" rel="noopener noreferrer">10.5194/gmd-9-1597-2016</a>, (2016)</li>
+          <li id="ref-5"><span class="mk">5.</span>Mannarini, G. and Subramani, D. N. and Lermusiaux, P. F. J. and Pinardi, N.: Graph-Search and Differential Equations for Time-Optimal Vessel Route Planning in Dynamic Ocean Waves, IEEE Transactions on Intelligent Transportation Systems, 21(8), 3581–3593, DOI: <a href="https://doi.org/10.1109/TITS.2019.2935614" target="_blank" rel="noopener noreferrer">10.1109/TITS.2019.2935614</a>, (2020)</li>
+        </ol>
+        <hr>
+        <section class="footnotes">
+          <!-- Notes =========================================================== -->
+          <h2 id="notes"><a class="totop" href="#top" title="Back to top">&#8593;&nbsp;top</a>Notes</h2>
+          <ol>
+            <li id="fn-1">GSHHG v2.3.7 was used to produce the results included in previous VISIR-2 releases (v1-v5). Starting from the v6 release, data from Natural Earth is used instead. <a class="fnback" href="#fnref-1" title="Back to text">&#8617;</a></li>
+            <li id="fn-2">This makes use of a database from <a href="https://msi.nga.mil/Publications/WPI" target="_blank" rel="noopener noreferrer">https://msi.nga.mil/Publications/WPI</a> and international seaport codes from UNECE<code>.</code> <a class="fnback" href="#fnref-2" title="Back to text">&#8617;</a></li>
+            <li id="fn-3"><a href="https://zenodo.org/records/11518280" target="_blank" rel="noopener noreferrer">https://zenodo.org/records/11518280</a> <a class="fnback" href="#fnref-3" title="Back to text">&#8617;</a></li>
+          </ol>
+        </section>
+      </main>
+    </div>
+    <script src="assets/manual-nav.js"></script>
+    <script src="assets/manual-copy.js"></script>
+  </body>
+</html>

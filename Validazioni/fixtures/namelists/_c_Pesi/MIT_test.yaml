@@ -1,0 +1,17 @@
+graph: 'SicilyCanal'
+vessel: 'VISIR1_MIT'
+ATD: '2013-12-26T21:00:00Z'
+forcing:
+  current : 0
+  wave    : 1
+  stokes  : 0
+  wind    : 0
+timeGrid:
+  Dtau: 30 # timegrid resolution [mins]
+  Ntau: 30 # number of time steps (in Dtau units)
+power_levels:
+   chi_values: 1 # engine MCR fraction [0-1] (nearest available value is to be used; ignored if iterate=1)
+VesselFunEval: # vessel response: mapping a LUT into a continuous function
+  EvalType: l  #  's' = spline interpolation, 'n' = neural network, 'c' = fit cascade, 'i' = legacy LUT interpolation2d
+  deltaMethod: it # tr: transcendental solution (heavy), it: arcsin iterations (less accurate, but lighter)
+  IterNumArcsin: 0 # number of iterations of arcsin to solve Eq.15 in gmd2023. (1: faster, 2: more accurate)

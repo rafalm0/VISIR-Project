@@ -1,0 +1,5 @@
+model:
+   type: 'motorboat'
+   method: 'LUT'
+engine:
+   Vmax_kts: 17.7

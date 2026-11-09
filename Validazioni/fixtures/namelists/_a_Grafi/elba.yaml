@@ -1,0 +1,18 @@
+productName: prova1 # free name to form file: __product/_a_Grafi/<productName>_nu<nu>_inv<invDx>_T<maxDraught>
+extremes: # extremes of the graph's bounding box. The values must be within the bathymetry bounding box
+   latMin:  42.286292 # latitude of South-most grid point [deg N]
+   latMax:  42.755075 # latitude of North-most grid point [deg N]
+   lonMin:  8.563449 # longitude of West-most grid point [deg E]
+   lonMax:  10.341710 # longitude of East-most grid point [deg E]
+geometry: # angular and horizontal (nu and invDx) resolution of the graph
+   nu: 2 # graph connectivity (max number of hops)
+   invDx: 10 # inverse grid spacing [deg^-1]
+prune_collinear: 1 # 0: keep collinear edges in the graph; 1 prune them (default)
+forbidden_area_polygon : tss/fake_tss.shp # path (relative to __data) of the forbidden area polygon shapefile (.shp)
+bathymetry:
+   file_name: MED_BS_EMODNET2020_s27.4n48.5w-9.e45.nc # path (relative to __data/bathymetry) of the bathymetry netCDF file
+   var_name: elevation  # variable in file_name (possible values: GEBCO "elevation", EMODNET: "depth")
+   maxDraught: 5 # vessel summer draught [m]
+   minCoastDistance: 10 # minimum distance from coast [nmi]
+   check_coast: 1 # 0: neglect shoreline; 1 consider it
+profiling: 0 # 0: switch off profiling: 1: enable profiling of VISIR submodules. A Performance.csv file will be saved in the __product folder

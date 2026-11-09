@@ -1,0 +1,14 @@
+inputFolder: Aegean_nu05_inv015_T06/Aegean__SP_rev/unige_First_367__P000__Fcu-wi/GRMON_TRMRM/20220824_0300
+mapOptions:  # Options for plotting georeferenced fields:
+  shoreline_path: # Path (relative to __data/shoreline) of the shoreline shapefile. If empty, the default Natural Earth's 10m resolution will be used
+  bundle_flag: 1  # Display all routes found in <inputFolder> matching the filter criteria above (0=no, 1=yes)
+  current: 1  # Overlay of surface ocean current magnitude and direction (0=no, 1=yes)
+  wave: 0  # Overlay of significant wave height and direction (0=no, 1=yes)
+  wind: 1  # Overlay of wind magnitude and direction (0=no, 1=yes)
+  isolines: 1  # Plot isometres, isochrones, and isopones (0=no, 1=yes)
+  gif: 1  # gif-like frames of raw env field along route (default cadence: every least-CO2 waypoint)
+  current_style: particles-long  # drifting comet-streak cloud, for gif frames AND the shell map
+  shell_style: particles-long  # empty -> same as current_style ('speed-fade' for fixed streamlines instead of the particle cloud)
+linechartOptions: # select linechart variables:
+  xVar: cumTime # x-axis variable name (cumDist, cumTime)
+  yVar: SOG, COG, HDG, delta_i, wind_magn, w_cross, w_parallel # y-axis variable name (cf. keys in __product/_d_Tracce/<Graph_name>/<Run_name>/*_voyageplan.json)

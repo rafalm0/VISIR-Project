@@ -1,0 +1,4 @@
+model:
+   type: 'motorboat'   # Ferry, Sailboat, Yacht
+engine:
+   Vmax_kts: 21.1  # 18.2

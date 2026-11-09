@@ -1,0 +1,16 @@
+productName: pacific_oceanN_edito
+extremes:
+  latMax: 62
+  latMin: 14
+  lonMax: 260
+  lonMin: 110
+geometry:
+  invDx: 1
+  nu: 6
+prune_collinear: 1
+bathymetry:
+  check_coast: 1
+  file_name: gebco_2023_n70.0_s10.0_w100.0_e270.0.nc
+  maxDraught: 15
+  var_name: elevation
+profiling: 0

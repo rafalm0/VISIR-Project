@@ -1,0 +1,5 @@
+model:
+   type: 'sailboat'
+   method: 'eval'
+engine:
+   Vmax_kts: 60

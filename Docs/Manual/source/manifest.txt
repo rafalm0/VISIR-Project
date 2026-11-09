@@ -1,0 +1,17 @@
+# The sections of the manual, in the order they appear on the page.
+# The sidebar and the table of contents follow from this plus the headings,
+# so adding a section is: write the file, add one line here, rebuild.
+00-front.md
+01-scope.md
+02-name.md
+03-manual.md
+04-licence.md
+05-requirements.md
+06-structure.md
+07-quick-run.md
+08-long-run.md
+09-modules.md
+10-validation.md
+11-contacts.md
+12-references.md
+99-notes.md

@@ -1,0 +1,16 @@
+physics:
+   g0: 9.80665 # [m/s^2]
+   rho_water: 1029 # [kg/m^3]
+   CO2_convFactor: 5.39E-04  # [gCO2/kWh]  3 * 180 *1.e-6
+conversion:
+   kW2hp: 1.341
+   ms2kts: 1.94384449
+   kW2W: 1000
+   hrs2min: 60
+   min2sec: 60
+   deg2NM: 60
+   NM2m: 1852
+semiemp_vModels:
+   AlexExp: 0.6377
+numerics:
+   niter_SOL: 9

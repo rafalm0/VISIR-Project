@@ -1,0 +1,16 @@
+graph: Aegean # use filename in file __namelist/_a_Grafi/
+forcing: # Environmental fields used: 0: not used, 1:used
+  current: 1  # sea surface velocity magnitude and direction
+  wave: 0  # significant wave height and direction
+  wind: 1  # 10m high wind magnitude and direction
+Sint: 0 # spatial interpolation type (0: mean of head/tail values, 1: bilinear, quicker choice)
+anlt_flag: 0 # 1: prepare fields for analytic benchmarks
+# non FIFO
+#startTime: 2022-02-09T00:00:00Z  # optional parameter for time-crop of environmental fields (format: 'YYYY-MM-DDThh:mm:ssZ')
+# manuscript
+startTime: 2022-08-24T00:00:00Z  # optional parameter for time-crop of environmental fields (format: 'YYYY-MM-DDThh:mm:ssZ')
+n_days: 3  # number of days of envFields to be processed (starting from startTime)
+forcing_frequency: # for operational use only: number of files per day
+  current: 1
+  wave: 1
+  wind: 1

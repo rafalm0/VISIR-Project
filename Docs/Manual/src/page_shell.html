@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<!--
+  VISIR-2 User Manual - GENERATED FILE, DO NOT EDIT.
+
+  Source:  Docs/Manual/source/*.md      start at source/README.md
+  Rebuild: python Docs/Manual/src/build_manual.py
+  Verify:  python Docs/Manual/src/build_manual.py --check    exit 0 = up to date
+
+  Styles are in Docs/Manual/assets/manual.css, behaviour in
+  assets/manual-nav.js and assets/manual-copy.js, figures in images/.
+  Edits made here are lost on the next rebuild.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{{title}}</title>
+    <link rel="stylesheet" href="assets/manual.css">
+  </head>
+  <body>
+    <div id="wrap">
+      <div id="side">
+        <div class="logos">
+          <img src="images/visir2-logo.png" alt="VISIR-2 logo">
+          <img class="cmcc" src="images/cmcc-logo.png" alt="CMCC logo">
+        </div>
+        <div class="brand">{{title}}</div>
+        <input type="checkbox" id="menu" hidden>
+        <label class="toggle" for="menu">&#9776; Contents</label>
+        <div id="nav-list">
+{{nav_list}}
+        </div>
+      </div>
+      <main>
+        <h1 id="top">{{title}}</h1>
+        <p>Authors: {{authors}}</p>
+        <p>Date: {{date}}</p>
+{{content}}
+      </main>
+    </div>
+    <script src="assets/manual-nav.js"></script>
+    <script src="assets/manual-copy.js"></script>
+  </body>
+</html>

@@ -1,0 +1,56 @@
+# Anchors the published manual exposes. A build FAILS if one of these
+# disappears: the visir2-docu site and outside links point at them, and
+# this repo cannot see those links.
+#
+# Renaming or renumbering a heading changes its id. To keep the old
+# one, pin it:   ## 10. Contacts & bug reports {#10-contacts-bug-reports}
+#
+# Regenerate:  python Docs/Manual/src/build_manual.py --update-anchors
+1-scope-of-the-model
+10-1-developers
+10-2-post-address
+10-3-updates
+10-contacts-bug-reports
+11-references
+2-name-of-the-model
+3-scope-of-this-manual
+4-software-licence
+5-requirements-and-installation
+6-suite-overall-structure
+7-quick-run
+8-1-a-grafi
+8-2-b-campi
+8-3-c-pesi
+8-4-d-tracce
+8-5-e-visualizzazioni
+8-6-navi
+8-7-gui
+8-detailed-run-information
+8-suite-s-modules
+9-validation
+fig-1
+fig-2
+fig-3
+fig-4
+fig-5
+fig-6
+fig-7
+fig-8
+fig-9
+fn-1
+fn-2
+fn-3
+fnref-1
+fnref-2
+fnref-3
+menu
+nav-list
+notes
+ref-1
+ref-2
+ref-3
+ref-4
+ref-5
+side
+top
+wrap
