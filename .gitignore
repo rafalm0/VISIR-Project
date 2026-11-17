@@ -1,0 +1,38 @@
+# --- IDE ---
+.idea/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.hypothesis/
+.ipynb_checkpoints/
+
+# --- VISIR-2 inputs, job namelists and outputs ---
+# Upstream convention (see Validazioni/conftest.py and
+# Validazioni/test_suite_is_hermetic.py): `__data`, `__namelist*` and
+# `__product*` are not versioned. Files in these folders that are already
+# tracked (templates, vessel namelists, READMEs, reference CSVs,
+# constants.yaml, harbours_DB.csv) stay tracked; an ignore rule only affects
+# untracked files. To version one of your own namelists: `git add -f <file>`.
+__data/
+__namelist*/
+__product*/
+
+# Benchmark archives downloaded on demand by Validazioni
+zenodo_download/
+
+# Paper datasets downloaded into the repo root (Zenodo 10674079 / 10674082)
+/VISIR2_*.zip
+*.part
+
+# Scratch log written to the repo root by MAIN_* runs
+_tmp_console_log.txt
+
+# Paper datasets unpacked by the user (Zenodo 10674079 / 10674082); read-only inputs
+/data/
+
+# Replication scripts: keep the scripts, ignore their scratch and outputs
+/paper_replication/work/
+/paper_replication/outputs/
+/paper_replication/__pycache__/
