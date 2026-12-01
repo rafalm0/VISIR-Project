@@ -1,0 +1,37 @@
+# Configuration of the RL sailboat-routing experiments (see DESIGN.md, Section 10).
+# Use with:  python data/rl_adapted/rl/<script>.py --config config_sailboat.yaml
+# Paths are relative to the repository root.
+
+data:
+  graph_dir: data/rl_adapted/Aegean_nu05_inv015_T06        # exported VISIR graph + weights
+  weight_set: unige_First_367__P000__Fcu-wi-le             # First 36.7, currents + wind + leeway
+  baselines: data/rl_adapted/Aegean_nu05_inv015_T06/baselines/routes.parquet
+
+objective: time                # a sailboat emits no CO2: minimise the sailing time (hours)
+baseline: replan_when_blocked  # the method to beat: departure-time plan, re-planned only when its next
+                               # edge cannot be sailed (the strict open-loop plan usually cannot be completed)
+
+ports:                         # VISIR grid node ids (start and end nodes of VISIR's voyage plans)
+  GRMON: 1863                  # Monemvasia
+  TRMRM: 2102                  # Marmaris
+directions:                    # [start, arrival]
+  - [GRMON, TRMRM]
+  - [TRMRM, GRMON]
+
+episode:
+  max_legs: 150                # truncate after this many edges (oracle routes use about 30-70)
+  max_hours: 120.0             # truncate when the voyage takes longer than this (weights cover 60 h,
+                               # the last weather column persists afterwards, as in VISIR)
+  truncation_penalty: 2.0      # extra cost (in units of the reference time) when truncated
+
+split:
+  seed: 2022
+  fractions: {train: 0.70, val: 0.15, test: 0.15}   # applied to whole ISO weeks, per season
+
+output_dir: data/rl_adapted/rl/runs_sailboat
+
+# How far the ship sees the CURRENT weather, as a fraction of the largest distance across the graph
+# (1 = everywhere, 0 = only the edges leaving its own node; features.py). Beyond that range it keeps
+# the last weather it knew. `--visibility <v>` on the command line overrides this value; results of
+# a visibility below 1 are written to <output_dir>/visibility_<v>/.
+visibility: 1.0

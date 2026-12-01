@@ -1,0 +1,35 @@
+# Configuration of the RL ferry-routing experiments (see DESIGN.md). This is the default;
+# other experiments are selected with `--config <file>` (e.g. config_sailboat.yaml).
+# Paths are relative to the repository root.
+
+data:
+  graph_dir: data/rl_adapted/Tyrrhenian_nu04_inv012_T06    # exported VISIR graph + weights
+  weight_set: unizd_Ferry__P070__Fcu-wa                    # ferry, engine load 0.7, waves + currents
+  baselines: data/rl_adapted/Tyrrhenian_nu04_inv012_T06/baselines/routes.parquet
+
+objective: co2                 # quantity to minimise: co2 (tonnes) or time (hours)
+baseline: initial_condition    # the method to beat: plan on the departure-time weather, followed open loop
+
+ports:                         # VISIR grid node ids (start and end nodes of VISIR's voyage plans)
+  ITPTO: 513                   # Porto Torres
+  FRTLN: 2927                  # Toulon
+directions:                    # [start, arrival]
+  - [ITPTO, FRTLN]
+  - [FRTLN, ITPTO]
+
+episode:
+  max_legs: 60                 # truncate after this many edges (oracle routes use 10-34)
+  max_hours: 48.0              # truncate when the voyage takes longer than this
+  truncation_penalty: 2.0      # extra cost (in units of the reference CO2) when truncated
+
+split:
+  seed: 2022
+  fractions: {train: 0.70, val: 0.15, test: 0.15}   # applied to whole ISO weeks, per season
+
+output_dir: data/rl_adapted/rl/runs
+
+# How far the ship sees the CURRENT weather, as a fraction of the largest distance across the graph
+# (1 = everywhere, 0 = only the edges leaving its own node; features.py). Beyond that range it keeps
+# the last weather it knew. `--visibility <v>` on the command line overrides this value; results of
+# a visibility below 1 are written to <output_dir>/visibility_<v>/.
+visibility: 1.0

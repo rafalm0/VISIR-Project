@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RL for ship weather routing on VISIR-2: results, theory, route player</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>Reinforcement learning for ship weather routing</h1>
+  <p>Routing a ferry (least CO<sub>2</sub>) and a sailboat (least time) on the VISIR-2 model when the ship knows today's
+  weather but not tomorrow's. Results on held-out weeks of 2022, the optimal-control and RL theory behind them, an experiment on
+  how far the ship has to see for each method to pay off, and a player that steps through real voyages decision by decision.</p>
+</div></header>
+
+<nav class="bar"><div class="wrap">
+  <a href="#results">1&nbsp;Results</a><a href="#theory">2&nbsp;Theory and model</a><a href="#charts">3&nbsp;Charts</a><a href="#visibility">4&nbsp;Visibility</a><a href="#forecast">5&nbsp;Forecast</a><a href="#player">6&nbsp;Route player</a>
+  <span class="spacer"></span>
+  <span class="small muted">Vessel</span>
+  <span class="seg vesselseg"><button data-vessel-btn="ferry">Ferry</button><button data-vessel-btn="sailboat">Sailboat</button></span>
+</div></nav>
+
+<main>
+
+<!-- =============================================================== 1 RESULTS -->
+<section id="results">
+<h2>1&nbsp;&nbsp;Results</h2>
+<p class="lead">The question: a ship knows the weather <em>now</em>, not the weather it will meet later. How much better than a
+route planned once at departure can a feedback controller do, and does a learned policy add anything on top of
+simply re-planning?</p>
+
+<div class="controls">
+  <span class="seg vesselseg"><button data-vessel-btn="ferry">Ferry: Porto Torres ⇄ Toulon, least CO<sub>2</sub></button><button data-vessel-btn="sailboat">Sailboat: Monemvasia ⇄ Marmaris, least time</button></span>
+  <label>Direction <select id="res-direction"></select></label>
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<h3 id="res-title">Held-out test weeks</h3>
+<p class="small muted" id="res-sub"></p>
+<div class="tablewrap"><table id="res-table"></table></div>
+<p class="small muted" id="res-foot"></p>
+
+<div class="card prose">
+<h4 style="margin-top:0">How to read the table</h4>
+<ul>
+<li><b>Baseline to beat</b> (orange row): the route planned by Dijkstra on the weather known at departure.
+For the ferry it is followed without change. For the sailboat it is re-planned only when its next leg cannot be
+sailed, because the unchanged plan usually cannot be completed (see below).</li>
+<li><b>Oracle</b> (blue row): VISIR's own solver with perfect knowledge of the future weather. It is the realistic
+upper bound, not a competitor.</li>
+<li><b>Saving vs baseline</b>: per voyage, (baseline cost − method cost) / baseline cost, averaged. Interval: 95&nbsp;%
+bootstrap over voyages.</li>
+<li><b>Gap closed</b>: Σ(reference − method) / Σ(reference − oracle), pooled over voyages. 0 = no better than the
+reference, 1 = as good as the oracle, negative = worse. Interval: 95&nbsp;% bootstrap over departure days.</li>
+<li>Click a column header to sort. Rows of methods that seldom reach the port show no cost figures, because an
+average over the few easy days they complete would be misleading.</li>
+</ul>
+</div>
+
+<div data-vessel="ferry" class="prose">
+<h3>What the ferry numbers say</h3>
+<ul>
+<li><b>Re-planning beats the departure plan.</b> MPC emits <span data-n="ferry.S.mpc_persistence.mean_saving_pct|2"></span>&nbsp;% less
+CO<sub>2</sub> than the departure-time plan (95&nbsp;% interval <span data-n="ferry.S.mpc_persistence.ci_lo|2"></span> to
+<span data-n="ferry.S.mpc_persistence.ci_hi|2"></span>). Perfect information would save
+<span data-n="ferry.S.oracle.mean_saving_pct|2"></span>&nbsp;%, so MPC recovers
+<span data-n="ferry.T.mpc_persistence.gap_closed_vs_baseline|0|x100"></span>&nbsp;% of what is achievable at all.</li>
+<li><b>Learning adds nothing here.</b> PPO ends on the same routes as MPC (gap closed vs MPC
+<span data-n="ferry.T.ppo.gap_closed_vs_mpc|4"></span>), and the imitation network is marginally worse
+(<span data-n="ferry.T.bc_dagger.gap_closed_vs_mpc|3"></span>, interval
+<span data-n="ferry.T.bc_dagger.gap_closed_vs_mpc_ci_low|2"></span> to <span data-n="ferry.T.bc_dagger.gap_closed_vs_mpc_ci_high|2"></span>, includes 0).</li>
+<li><b>Little room is left.</b> MPC is only <span data-n="ferry.T.mpc_persistence.excess_vs_oracle_pct|2"></span>&nbsp;% above the oracle.
+The ferry's fuel use changes smoothly with the sea state, so "the weather stays as it is" is already a good forecast
+for a voyage of about <span data-n="ferry.T.oracle.mean_time_h|0"></span> hours.</li>
+<li><b>Over the whole year</b> (730 voyages, non-learning controllers only) MPC saves
+<span data-n="ferry.Y.mpc_persistence.saving_pct|2"></span>&nbsp;%, i.e. <span data-n="ferry.Y.mpc_persistence.saving_total|0"></span>&nbsp;t of the
+<span data-n="ferry.Y.oracle.saving_total|0"></span>&nbsp;t CO<sub>2</sub> the oracle would save. A few rough-weather days carry most of it.</li>
+</ul>
+</div>
+
+<div data-vessel="sailboat" class="prose">
+<h3>What the sailboat numbers say</h3>
+<ul>
+<li><b>An unchanged plan usually fails.</b> Over the year the departure-time plan reaches the port on only
+<span data-n="sailboat.Y.initial_condition.reached|0"></span> of <span data-n="sailboat.Y.initial_condition.n_voyages|0"></span> voyages: the wind
+turns and a planned leg becomes impossible to sail. The baseline therefore re-plans when it is blocked; it then
+arrives on all <span data-n="sailboat.Y.replan_when_blocked.reached|0"></span> voyages that have a route.</li>
+<li><b>Re-planning at every node helps much more than for the ferry.</b> MPC is
+<span data-n="sailboat.S.mpc_persistence.mean_saving_pct|2"></span>&nbsp;% faster than the baseline (interval
+<span data-n="sailboat.S.mpc_persistence.ci_lo|2"></span> to <span data-n="sailboat.S.mpc_persistence.ci_hi|2"></span>); the oracle would be
+<span data-n="sailboat.S.oracle.mean_saving_pct|2"></span>&nbsp;% faster.</li>
+<li><b>Imitation learning is the best learned policy, and the only one ahead of MPC:</b>
+<span data-n="sailboat.S.bc_dagger.mean_saving_pct|2"></span>&nbsp;% faster than the baseline and
+<span data-n="sailboat.cmp.mean_diff|2"></span>&nbsp;h per voyage faster than MPC (faster on <span data-n="sailboat.cmp.n_better|0"></span>, slower on
+<span data-n="sailboat.cmp.n_worse|0"></span>, equal on <span data-n="sailboat.cmp.n_equal|0"></span> of <span data-n="sailboat.cmp.n|0"></span> voyages).
+The lead is suggestive, not firm: the interval of the gap closed vs MPC is
+<span data-n="sailboat.T.bc_dagger.gap_closed_vs_mpc_ci_low|3"></span> to <span data-n="sailboat.T.bc_dagger.gap_closed_vs_mpc_ci_high|2"></span>, a paired
+t-test gives p&nbsp;=&nbsp;<span data-n="sailboat.cmp.p_ttest|2"></span> and a Wilcoxon signed-rank test p&nbsp;=&nbsp;<span data-n="sailboat.cmp.p_wilcoxon|2"></span>.</li>
+<li><b>PPO again equals MPC</b> (gap closed vs MPC <span data-n="sailboat.T.ppo.gap_closed_vs_mpc|3"></span>).</li>
+<li><b>Room is left:</b> MPC is still <span data-n="sailboat.T.mpc_persistence.excess_vs_oracle_pct|1"></span>&nbsp;% above the oracle, the
+imitation network <span data-n="sailboat.T.bc_dagger.excess_vs_oracle_pct|1"></span>&nbsp;%.</li>
+</ul>
+</div>
+
+<h3>Non-learning controllers over the whole year</h3>
+<p class="small muted">All 365 departures × 2 directions. The learned policies are not listed: most of these days were used to train them.</p>
+<div class="tablewrap"><table id="year-table"></table></div>
+</section>
+
+<!-- =============================================================== 2 THEORY -->
+<section id="theory">
+<h2>2&nbsp;&nbsp;Theory and model</h2>
+<p class="lead">From the optimal control problem to the Markov decision process, the controllers, the neural network and
+the learning algorithms. Each keyword is marked as <span class="tag used">used</span>,
+<span class="tag notused">not used</span> or <span class="tag bg">background</span>.</p>
+
+<div class="prose">
+
+<h3>2.1&nbsp; Ship routing is an optimal control problem</h3>
+<p>In continuous time the ship's state is its position <i class="v">x</i>(<i class="v">t</i>). The controls
+<i class="v">u</i>(<i class="v">t</i>) are the heading and, for a motor vessel, the engine load. The vessel model gives the speed
+over ground for a heading in the present wind, waves and current. The route minimises an integral cost between two ports with free
+arrival time:</p>
+<div class="eq">min<sub><i>u</i>(·)</sub> &nbsp;<i>J</i> = ∫<sub>0</sub><sup><i>T</i></sup> ℓ(<i>x</i>, <i>u</i>, <i>t</i>) d<i>t</i>
+&nbsp;&nbsp; s.t. &nbsp; <i>ẋ</i> = <i>f</i>(<i>x</i>, <i>u</i>, <i>t</i>; weather), &nbsp; <i>x</i>(0) = A, &nbsp; <i>x</i>(<i>T</i>) = B
+<span class="note">ℓ = 1 for least time (Zermelo's navigation problem), ℓ = CO<sub>2</sub> rate for least emissions</span></div>
+<p>Land, shallow water and, for a sailboat, the headings it cannot hold relative to the wind are state and control
+constraints. The weather makes <i class="v">f</i> and ℓ depend on time, and it comes from gridded model fields, not from a formula.</p>
+
+<h3>2.2&nbsp; Three families of solution methods, and where collocation fits</h3>
+<div class="tablewrap"><table>
+<thead><tr><th class="l">Family</th><th class="l">Idea</th><th class="l">In this project</th></tr></thead>
+<tbody>
+<tr><td><b>Indirect methods</b><br><span class="small muted">Pontryagin's minimum principle</span></td>
+<td class="l">Write the necessary conditions of optimality (state and costate equations) and solve the resulting boundary value problem, usually by shooting.</td>
+<td class="l"><span class="tag notused">not used</span> Finds local extremals and needs smooth dynamics and a good first guess.</td></tr>
+<tr><td><b>Direct methods</b><br><span class="small muted">shooting, multiple shooting, <b>collocation</b></span></td>
+<td class="l">Discretise the trajectory and solve a nonlinear programme. In <b>direct collocation</b> the states and controls at a set of time nodes are the unknowns; the dynamics are imposed as equality constraints by requiring a polynomial through the nodes to satisfy <i class="v">ẋ</i> = <i class="v">f</i> at the collocation points (trapezoidal, Hermite–Simpson, pseudospectral schemes).</td>
+<td class="l"><span class="tag notused">not used</span> Collocation is a local method: with islands, coasts and no-go headings the problem is non-convex and has many local optima, so the answer depends on the first guess. It would be a sensible <em>refinement</em> step (smooth a graph route into a continuous track), which we did not do.</td></tr>
+<tr><td><b>Dynamic programming</b><br><span class="small muted">Bellman's principle, Hamilton–Jacobi–Bellman equation</span></td>
+<td class="l">Compute the optimal cost-to-go for every state. After discretising space this is a shortest-path problem on a graph, solved to the global optimum of the discretisation.</td>
+<td class="l"><span class="tag used">used</span> This is what VISIR-2 does, and everything here builds on it: the oracle, the baseline plan, MPC's planner and the labels for imitation learning are all shortest-path computations.</td></tr>
+</tbody></table></div>
+
+<p><b>VISIR-2's discretisation.</b> The sea is a directed graph. Nodes lie on a regular latitude–longitude grid; each node is
+connected to all nodes up to ν grid steps away, which sets the angular resolution of the headings (about 14° for ν&nbsp;=&nbsp;4,
+11° for ν&nbsp;=&nbsp;5). For every departure, VISIR-2 computes for every edge <i class="v">e</i> and every 30-minute time step
+<i class="v">j</i> the time needed to sail it, τ<sub><i>e</i></sub>(<i class="v">j</i>), and for the ferry the CO<sub>2</sub>
+emitted, from the vessel model and the weather fields. An edge that cannot be sailed at that time has no value.</p>
+<div class="tablewrap"><table>
+<thead><tr><th class="l"></th><th>Ferry</th><th>Sailboat</th></tr></thead>
+<tbody>
+<tr><td>Route (both directions)</td><td>Porto Torres ⇄ Toulon</td><td>Monemvasia ⇄ Marmaris</td></tr>
+<tr><td>Vessel and forcing</td><td>Ferry at 70 % engine load; waves + currents</td><td>First 36.7 sailing yacht; wind + currents + leeway</td></tr>
+<tr><td>Objective</td><td>least CO<sub>2</sub> (tonnes)</td><td>least sailing time (hours)</td></tr>
+<tr><td>Graph nodes / edges</td><td><span data-n="ferry.traces.graph.n_nodes|0"></span> / <span data-n="ferry.traces.graph.n_edges|0"></span></td><td><span data-n="sailboat.traces.graph.n_nodes|0"></span> / <span data-n="sailboat.traces.graph.n_edges|0"></span></td></tr>
+<tr><td>Most outgoing edges at a node</td><td><span data-n="ferry.traces.graph.max_out_degree|0"></span></td><td><span data-n="sailboat.traces.graph.max_out_degree|0"></span></td></tr>
+<tr><td>Weather time steps per departure</td><td>41 (20 h)</td><td>121 (60 h)</td></tr>
+<tr><td>Share of (edge, time) entries that cannot be sailed</td><td>none on these routes</td><td>16–36 % per departure</td></tr>
+<tr><td>Departures</td><td colspan="2" style="text-align:center">365 (daily at 03:00 UTC in 2022) × 2 directions = 730 voyages each</td></tr>
+</tbody></table></div>
+
+<h3>2.3&nbsp; The Bellman equation and the oracle</h3>
+<p>With the weather known for all times, the optimal cost-to-go from node <i class="v">v</i> at time <i class="v">t</i> obeys</p>
+<div class="eq"><i>J</i>*(<i>v</i>, <i>t</i>) = min<sub><i>e</i> = (<i>v</i>→<i>u</i>)</sub> [ <i>c<sub>e</sub></i>(<i>t</i>) + <i>J</i>*(<i>u</i>, <i>t</i> + τ<sub><i>e</i></sub>(<i>t</i>)) ],
+&nbsp;&nbsp; <i>J</i>*(port, ·) = 0 <span class="note"><i>c<sub>e</sub></i> = CO<sub>2</sub> or time on edge <i>e</i> entered at time <i>t</i></span></div>
+<p>This is a <b>time-dependent shortest-path problem</b>. VISIR-2 solves it with a time-dependent Dijkstra algorithm, a
+label-setting form of dynamic programming. For least time it is exact when the network is FIFO, meaning that leaving
+later never lets you arrive earlier. We re-implemented that solver and checked it against VISIR-2: it reproduces 624
+ferry routes and 110 sailboat routes node for node, and the published savings tables (Table 9: 15 of 16 cells, Table 11:
+23 of 24 cells).</p>
+<p>We call this solver the <b>oracle</b>. Two caveats keep the word honest. For least CO<sub>2</sub> VISIR labels nodes by
+CO<sub>2</sub> and takes the time from the stored path, which is a practical rule and not an exact dynamic programme over
+(node, time). And the sailboat's weights are occasionally not FIFO: on 1 of
+<span data-n="sailboat.Y.oracle.reached|0"></span> voyages MPC arrives 0.12 h before the "oracle". Read it as "VISIR with perfect
+information": a tight practical bound.</p>
+<div class="callout blue"><b>Why RL is not needed for the problem VISIR solves.</b> With the future weather known, the problem is
+deterministic and dynamic programming already gives the optimum. Learning can only matter when the decision maker
+does <em>not</em> know the future. That is the case studied here.</div>
+
+<h3>2.4&nbsp; The decision problem under uncertainty: an MDP the agent sees only partly</h3>
+<p>A <b>Markov decision process</b> (MDP) is a tuple (<i class="v">S</i>, <i class="v">A</i>, <i class="v">P</i>,
+<i class="v">r</i>, γ): states, actions, transition law, reward and discount. A policy π maps what the agent knows to an action;
+the goal is to maximise the expected sum of rewards. One voyage is one episode.</p>
+<div class="tablewrap"><table id="mdp-table">
+<thead><tr><th class="l" style="width:190px">Element</th><th class="l">In this project</th></tr></thead>
+<tbody>
+<tr><td><b>Full state</b> <i class="v">s</i></td><td class="l">(<i class="v">v</i>, <i class="v">t</i>, <i class="v">W<sub>d</sub></i>): the current node, the time since departure, and the
+whole weather sequence of departure day <i class="v">d</i> (all time steps of the edge weights). With this state the process is Markov and deterministic.</td></tr>
+<tr><td><b>Observation</b> <i class="v">o</i></td><td class="l">(<i class="v">v</i>, <i class="v">t</i>, <i class="v">W<sub>d</sub></i>[·, <i class="v">j</i>(<i class="v">t</i>)]): node, time and the
+<em>current</em> weather step on all edges, where <i class="v">j</i>(<i class="v">t</i>) = min(⌊<i class="v">t</i> / 30&nbsp;min⌋, last step). Nothing about later steps.
+Because the agent does not see the full state, the problem is a <b>partially observable MDP (POMDP)</b>.
+<br><b>Visibility</b> (Section 4) shrinks the observation further: with visibility ρ &lt; 1 the ship sees the current weather only on edges
+that start within ρ × (largest distance across the graph) of its position. Elsewhere it keeps the last weather it knew: the
+departure weather, replaced by newer values wherever the ship has since been in range. All results of Sections 1 and 3 are for ρ = 1.</td></tr>
+<tr><td><b>Action</b> <i class="v">a</i></td><td class="l">One outgoing edge of the current node that can be sailed now. Edges that cannot be sailed are removed
+(<b>action masking</b>). The action set changes from node to node.</td></tr>
+<tr><td><b>Transition</b></td><td class="l">Deterministic given the true weather: <i class="v">v′</i> = head(<i class="v">e</i>),
+<i class="v">t′</i> = <i class="v">t</i> + τ<sub><i>e</i></sub>(<i class="v">j</i>(<i class="v">t</i>)). This is exactly VISIR's rule for evaluating a route, so a policy and VISIR's
+routes are scored identically.</td></tr>
+<tr><td><b>Stage cost / reward</b></td><td class="l">Cost of the edge: CO<sub>2</sub> (ferry) or time (sailboat). Reward = −cost / reference, where the reference is
+the cost-to-go estimate at departure under the departure weather (known without looking ahead). It only rescales rewards so that calm and stormy days are comparable.</td></tr>
+<tr><td><b>End of episode</b></td><td class="l">Arrival at the port. An episode is cut off, with a penalty of
+<span data-n="ferry.episode.truncation_penalty|0"></span> reference units, after <span data-n="ferry.episode.max_legs|0"></span> legs or
+<span data-n="ferry.episode.max_hours|0"></span> h (ferry), <span data-n="sailboat.episode.max_legs|0"></span> legs or
+<span data-n="sailboat.episode.max_hours|0"></span> h (sailboat), or when no edge can be sailed (the sailboat is becalmed; VISIR has no "wait" action).</td></tr>
+<tr><td><b>Discount</b> γ</td><td class="l">1. The objective is the total cost of the voyage (an episodic, <b>stochastic shortest-path</b> problem).</td></tr>
+<tr><td><b>Where the randomness is</b></td><td class="l">In which day's weather the ship meets. Within a voyage nothing is random, but the future is unknown to the agent.
+Across voyages the weather is a draw from the year's climate; the training days are the sample of it.</td></tr>
+<tr><td><b>Policy class</b></td><td class="l">Memoryless: the action depends on the current observation only. This is a restriction. The best policy of a POMDP may
+use the history (for example the trend between successive snapshots); we did not try policies with memory.</td></tr>
+</tbody></table></div>
+
+<h3>2.5&nbsp; What the agent computes from the observation: features per candidate edge</h3>
+<p>A snapshot of <span data-n="sailboat.traces.graph.n_edges|0"></span> edge weights is too large to feed to a small network directly. Instead the
+observation is summarised, for each candidate edge <i class="v">e</i> = (<i class="v">v</i> → <i class="v">u</i>), by <span data-n="model.n_features|0"></span> numbers.
+The key one is a <b>cost-to-go under persistence</b>: the cheapest cost from <i class="v">u</i> to the port if the current weather
+stayed as it is, obtained for all nodes at once by one Dijkstra run backwards from the port (about 10&nbsp;ms).</p>
+<div class="tablewrap"><table id="feat-table"></table></div>
+<p>With limited visibility (Section 4) "the current weather" in this table means the <b>weather map the ship believes</b>: current
+values inside its range, remembered values outside. The cost of the candidate edges themselves is always the true current one,
+because they start where the ship is. The last feature, <code>plan_excess_cost</code>, was added for that experiment. It is the
+same quantity as <code>est_excess_cost</code> but computed with the weather of the ship's plan (the departure weather; for the
+sailboat the weather known when the plan was last made again), so it marks the edge that the baseline would take. With both, the network can weigh "what I see now" against "what I planned". The full-visibility networks of
+Section 1 were trained before this input existed; they are loaded with zero weights on it, which leaves them unchanged.</p>
+
+<h3>2.6&nbsp; The controllers that are compared</h3>
+<div class="tablewrap"><table>
+<thead><tr><th class="l">Controller</th><th class="l">Information used</th><th class="l">Re-planning</th><th class="l">Control-theory name</th></tr></thead>
+<tbody>
+<tr><td><span class="dot" style="background:var(--dist)"></span>Least distance</td><td class="l">none (geometry)</td><td class="l">never</td><td class="l">open loop</td></tr>
+<tr><td><span class="dot" style="background:#b9770e"></span>Departure-time plan</td><td class="l">weather at departure</td><td class="l">never</td><td class="l">open loop; the <b>baseline for the ferry</b></td></tr>
+<tr><td><span class="dot" style="background:var(--plan)"></span>Plan, re-planned when blocked</td><td class="l">weather at departure, then the weather it knows at each blockage</td><td class="l">only when the next planned leg cannot be sailed</td><td class="l">event-triggered re-planning; the <b>baseline for the sailboat</b></td></tr>
+<tr><td><span class="dot" style="background:var(--mpc)"></span>MPC with persistence</td><td class="l">current weather within the visibility range (everywhere in Sections 1 and 3), remembered weather beyond</td><td class="l">at every node</td><td class="l">receding-horizon control with a certainty-equivalent model</td></tr>
+<tr><td><span class="dot" style="background:var(--bc)"></span>Imitation network</td><td class="l">same as MPC, plus what the departure plan would do</td><td class="l">at every node</td><td class="l">learned feedback policy (supervised)</td></tr>
+<tr><td><span class="dot" style="background:var(--ppo)"></span>PPO network</td><td class="l">same as MPC, plus what the departure plan would do</td><td class="l">at every node</td><td class="l">learned feedback policy (reinforcement learning)</td></tr>
+<tr><td><span class="dot" style="background:var(--oracle)"></span>Oracle</td><td class="l">true future weather</td><td class="l">not needed</td><td class="l">optimal control with perfect information</td></tr>
+</tbody></table></div>
+
+<p><b>Model predictive control (MPC)</b>, or <b>receding-horizon control</b>: at every decision, optimise the whole remaining
+trajectory with a model of the future, apply only the first control, observe, and optimise again. Our prediction model is
+<b>persistence</b> (the weather stays as it is now), and the horizon reaches to the port, so it shrinks as the ship advances. Using a
+single deterministic forecast as if it were certain is <b>certainty equivalence</b>. With the cost-to-go table of the current
+weather step, <i class="v">J̃<sub>j</sub></i>, the MPC law is one line:</p>
+<div class="eq">π<sub>MPC</sub>(<i>o</i>) = argmin<sub><i>e</i> = (<i>v</i>→<i>u</i>)</sub> [ <i>c<sub>e</sub></i>(<i>j</i>) + <i>J̃<sub>j</sub></i>(<i>u</i>) ],
+&nbsp;&nbsp; <i>J̃<sub>j</sub></i>(<i>u</i>) = min<sub>paths <i>u</i>→port</sub> Σ <i>c<sub>e′</sub></i>(<i>j</i>)</div>
+<p>Compare this with the Bellman equation in 2.3: MPC replaces the unknown optimal cost-to-go <i class="v">J</i>* by an approximation
+<i class="v">J̃</i> computed from a simplified model, and then does one step of exact minimisation. In the vocabulary of
+reinforcement learning for optimal control this is <b>approximation in value space</b> with one-step lookahead. The learned
+policies below are <b>approximation in policy space</b>: a parametrised policy is trained directly. Our network combines both
+(2.7).</p>
+<p><b>Event-triggered re-planning</b> uses new information only when forced to: it keeps the old plan until the next planned leg
+cannot be sailed, then plans again on the weather it knows at that moment. On voyages where the old plan can be completed it is identical to it.
+It is the practical form of "plan once at departure" for a vessel whose legs can become impossible.</p>
+
+<h3>2.7&nbsp; The neural network</h3>
+<p>The number of candidate edges differs from node to node (up to <span data-n="sailboat.traces.graph.max_out_degree|0"></span>), and their order
+carries no meaning. The network therefore scores <b>each candidate edge with the same small multilayer perceptron</b> and
+normalises the scores over the candidates. It has <span data-n="model.n_parameters|0"></span> parameters.</p>
+<div class="card">
+<svg class="netfig" viewBox="0 0 1080 318" style="width:100%;height:auto">
+  <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#5d6b7a"/></marker></defs>
+  <g stroke="#5d6b7a" stroke-width="1.4" fill="none" marker-end="url(#ah)">
+    <path d="M150,130 H196"/><path d="M356,130 H402"/><path d="M562,110 H610"/><path d="M770,110 H816"/>
+    <path d="M482,170 V258 H610"/><path d="M770,258 H816"/><path d="M80,70 V34 H943 V72"/>
+  </g>
+  <g fill="#fff" stroke="#16263d" stroke-width="1.5">
+    <rect x="10" y="70" width="140" height="120" rx="8"/><rect x="198" y="90" width="158" height="80" rx="8"/>
+    <rect x="404" y="90" width="158" height="80" rx="8"/><rect x="612" y="74" width="158" height="72" rx="8" stroke="#8a6bb1"/>
+    <rect x="818" y="74" width="250" height="72" rx="8" stroke="#8a6bb1"/>
+    <rect x="612" y="216" width="158" height="84" rx="8" stroke="#c2185b"/><rect x="818" y="224" width="250" height="68" rx="8" stroke="#c2185b"/>
+  </g>
+  <text x="80" y="96" text-anchor="middle" font-weight="650">Candidates</text>
+  <text x="80" y="118" text-anchor="middle">K edges × 15</text><text x="80" y="136" text-anchor="middle">features</text>
+  <text x="80" y="160" text-anchor="middle" fill="#5d6b7a">K ≤ 48 (ferry)</text><text x="80" y="177" text-anchor="middle" fill="#5d6b7a">K ≤ 80 (sailboat)</text>
+  <text x="277" y="126" text-anchor="middle" font-weight="650">Linear 15 → 64</text><text x="277" y="146" text-anchor="middle">tanh</text>
+  <text x="483" y="126" text-anchor="middle" font-weight="650">Linear 64 → 64</text><text x="483" y="146" text-anchor="middle">tanh</text>
+  <text x="691" y="100" text-anchor="middle" font-weight="650">Linear 64 → 1</text><text x="691" y="119" text-anchor="middle">score g(e), per edge</text>
+  <text x="691" y="136" text-anchor="middle" fill="#5d6b7a" font-size="11.5">starts at zero</text>
+  <text x="943" y="98" text-anchor="middle" font-weight="650">Policy (actor)</text>
+  <text x="943" y="118" text-anchor="middle">logit(e) = g(e) − β · Δ(e)</text><text x="943" y="136" text-anchor="middle">mask, softmax over the K edges</text>
+  <text x="691" y="240" text-anchor="middle" font-weight="650">Mean over edges</text><text x="691" y="259" text-anchor="middle">Linear 64 → 64, tanh</text><text x="691" y="278" text-anchor="middle">Linear 64 → 1</text>
+  <text x="943" y="252" text-anchor="middle" font-weight="650">Value (critic)</text><text x="943" y="272" text-anchor="middle">V(o), used by PPO only</text>
+  <text x="511" y="24" text-anchor="middle" fill="#5d6b7a">Δ(e): how much worse MPC rates edge e than its favourite (feature 6), fed straight to the logit; β is learned</text>
+  <text x="290" y="194" text-anchor="middle" fill="#5d6b7a">same weights applied to every candidate edge</text>
+</svg>
+</div>
+<ul>
+<li><b>What it is used for.</b> The policy head gives a probability for each edge that can be sailed now; the ship takes the most
+probable one at test time and samples during PPO training. The value head estimates the remaining reward from the current
+observation; only PPO uses it, as the baseline in its advantage estimates.</li>
+<li><b>Residual policy on top of MPC.</b> The logit of an edge is the network's score minus β times how much worse MPC's
+estimate rates that edge than its favourite. The last layer of the score starts at zero, so before training the network <em>is</em>
+MPC (checked: identical decisions on all validation voyages). Training only has to learn <em>corrections</em> to MPC. β is a learned
+sharpness: after training it is <span data-n="ferry.checkpoints.bc_dagger.beta|0"></span> (ferry) and
+<span data-n="sailboat.checkpoints.bc_dagger.beta|0"></span> (sailboat) for the imitation networks, and about
+<span data-n="sailboat.checkpoints.ppo.beta|0"></span> for PPO, which started at 2,000.</li>
+<li><b>Trust in the plan</b> (added for the visibility experiment, Section 4). The prior is a blend of two model-based controllers:
+logit(<i class="v">e</i>) = network − β · [ (1 − α) · Δ<sub>MPC</sub>(<i class="v">e</i>) + α · Δ<sub>plan</sub>(<i class="v">e</i>) ]. Δ<sub>MPC</sub> rates the
+edges with the weather the ship sees now, Δ<sub>plan</sub> with the weather of its plan (<code>plan_excess_cost</code>). α is one number in
+[0,&nbsp;1]: 0 is MPC, 1 is the baseline plan. It is first set by a line search on the validation weeks and can then be changed
+by training. The networks of Section 1 have α = 0.</li>
+<li><b>Trust in the forecast</b> (added for the forecast experiment, Section 5). A third term enters the prior in the same way,
+α<sub>f</sub> · Δ<sub>forecast</sub>(<i class="v">e</i>), with the weights (1 − α − α<sub>f</sub>), α and α<sub>f</sub>. Δ<sub>forecast</sub>
+(<code>forecast_excess_cost</code>) is 0 for the first edge of the route planned on the forecast and Δ<sub>MPC</sub> + 0.02 for every other edge.
+With α<sub>f</sub> = 1 the prior is MPC on the forecast; in between, the forecast's edge is taken unless Δ<sub>MPC</sub> rates it more than
+0.02 · α<sub>f</sub> / (1 − α<sub>f</sub>) worse than MPC's own choice (in units of a typical voyage's cost). Without a forecast the term is zero.</li>
+<li><b>Critic that starts from MPC's estimate</b> (also added for Section 4). The value head's output is added to MPC's own estimate
+of the remaining cost, <i class="v">V</i>(<i class="v">o</i>) = network − min<sub><i>e</i></sub> [<i class="v">c<sub>e</sub></i> + <i class="v">J̃</i>(<i class="v">u</i>)],
+so it only has to learn by how much that estimate is wrong. A critic learned from scratch was off by several per cent of a voyage's
+cost, while two reasonable edges differ by about 0.1&nbsp;%; PPO's advantages were then mostly noise.</li>
+<li><b>Invalid actions.</b> Edges that cannot be sailed get logit −∞, hence probability exactly 0.</li>
+<li><b>Why so small.</b> The heavy lifting (shortest paths over the whole graph) is done by the features. The network only has
+to rank a few dozen candidates.</li>
+</ul>
+
+<h3>2.8&nbsp; The learning algorithms</h3>
+<h4>Behaviour cloning (BC) <span class="tag used">used</span></h4>
+<p>Supervised learning of a policy from an expert. Walk the oracle's route on every training voyage; at each state record the
+agent's observation <i class="v">o<sub>i</sub></i> and the oracle's next edge <i class="v">a</i>*<sub><i>i</i></sub>; minimise the
+cross-entropy</p>
+<div class="eq"><i>L</i>(θ) = − (1/<i>N</i>) Σ<sub><i>i</i></sub> log π<sub>θ</sub>(<i>a</i>*<sub><i>i</i></sub> | <i>o<sub>i</sub></i>)</div>
+<p>The expert is <b>privileged</b>: it decides with the future weather, the student sees only the present. The student learns "what a
+captain who knows the future would do in a situation that looks like this one".</p>
+<h4>DAgger (dataset aggregation) <span class="tag used">used</span></h4>
+<p>BC only sees states on the expert's routes. Once the student deviates it reaches states it was never trained on, and errors
+compound (<b>covariate shift</b>). DAgger repairs this: sail the <em>current student</em>, ask the oracle for the best edge from every
+state the student actually reached (one time-dependent Dijkstra from that node and time), add those labelled states to the data,
+retrain, and repeat. We ran the BC round plus 4 DAgger rounds (30 epochs each, Adam, learning rate 0.003, batch 256) and kept
+the round that was best on the validation weeks.</p>
+<p>Imitating a privileged expert has a ceiling. Two situations that look the same to the student can have different expert actions,
+because the expert reacts to weather the student cannot see. The student can at best learn the most likely expert action given
+what it sees, and the expert never demonstrates caution about an unknown future, since for it nothing is unknown.</p>
+<h4>Proximal policy optimisation (PPO) <span class="tag used">used</span></h4>
+<p>A <b>policy-gradient</b>, <b>actor–critic</b> method: improve the policy directly from the returns of sampled voyages.
+The gradient of the expected return is E[ Σ ∇<sub>θ</sub> log π<sub>θ</sub>(<i class="v">a<sub>t</sub></i> | <i class="v">o<sub>t</sub></i>) · <i class="v">A<sub>t</sub></i> ],
+where the advantage <i class="v">A<sub>t</sub></i> says how much better the action turned out than expected. Advantages come from
+<b>generalised advantage estimation</b> with the value head as baseline, and each update is kept close to the policy that
+collected the data by clipping the probability ratio ρ<sub><i>t</i></sub> = π<sub>θ</sub> / π<sub>old</sub>:</p>
+<div class="eq">δ<sub><i>t</i></sub> = <i>r<sub>t</sub></i> + γ<i>V</i>(<i>o</i><sub><i>t</i>+1</sub>) − <i>V</i>(<i>o<sub>t</sub></i>), &nbsp;&nbsp;
+<i>A<sub>t</sub></i> = Σ<sub><i>k</i>≥0</sub> (γλ)<sup><i>k</i></sup> δ<sub><i>t</i>+<i>k</i></sub></div>
+<div class="eq">max<sub>θ</sub> &nbsp;E[ min(ρ<sub><i>t</i></sub><i>A<sub>t</sub></i>, clip(ρ<sub><i>t</i></sub>, 1−ε, 1+ε) <i>A<sub>t</sub></i>) ]
+− <i>c<sub>v</sub></i> E[(<i>V</i> − <i>R</i>)²] + <i>c<sub>e</sub></i> E[entropy]</div>
+<p>Settings: γ = 1, λ = 0.95, ε = 0.2, <i class="v">c<sub>v</sub></i> = 0.5, <i class="v">c<sub>e</sub></i> = 0.001, gradient-norm clip 0.5,
+24 random training departures × 2 directions per iteration, 4 passes over each batch in minibatches of 128, Adam with learning
+rate 0.0001 (150 iterations) or 0.001 (200 iterations). PPO started from the MPC-equivalent network, sampling close to MPC
+(β = 2,000). The checkpoint was chosen on the validation weeks only.</p>
+<p>In the visibility experiment (Section 4) PPO was changed in three ways, because the first version never moved away from MPC:
+the critic starts from MPC's estimate (2.7); every loaded departure is sailed 4 times per direction instead of once, which gives
+about 3,000 decisions per iteration for the same reading time; and training starts from the blend of MPC and the plan found by
+the line search. Learning rate 0.001 for the network and 0.01 for α, 30 iterations (ferry) or 20 (sailboat), validation every 5.</p>
+<h4>Line search over one policy parameter <span class="tag used">used</span></h4>
+<p>The simplest form of <b>policy search</b>: the policy has one free number, the trust α in the departure plan (2.7). Each value
+in {0, 0.25, 0.5, 0.75, 1} is sailed on the validation weeks and the best one is kept. No gradients and no network training are
+involved. The result is the method called <b>Blend</b> in Section 4, and the starting point of PPO there.</p>
+<h4>What was not used</h4>
+<p><span class="tag notused">not used</span> Value-based deep RL (Q-learning, DQN), model-based RL with a learned weather model,
+policies with memory (recurrent networks), and continuous-control methods. The transition model was never learned: the
+simulator is VISIR's own edge weights.</p>
+
+<h3>2.9&nbsp; Evaluation protocol</h3>
+<ul>
+<li><b>Split by whole ISO weeks, per season.</b> Weather is correlated over several days, so neighbouring departures are not
+independent. Whole weeks go to one split, and each season is divided separately: <span data-n="ferry.split.departures.train|0"></span> /
+<span data-n="ferry.split.departures.val|0"></span> / <span data-n="ferry.split.departures.test|0"></span> departure days for training / validation / test
+(<span data-n="ferry.split.weeks.train|0"></span> / <span data-n="ferry.split.weeks.val|0"></span> / <span data-n="ferry.split.weeks.test|0"></span> weeks), each with two directions.</li>
+<li><b>Model selection on validation only.</b> Which DAgger round and which PPO checkpoint to report was decided on the validation
+weeks. The test weeks were used only for the final tables and charts.</li>
+<li><b>No look-ahead in the inputs.</b> Features and reward scaling use only what is known at the time of the decision.</li>
+<li><b>Same yardstick as VISIR.</b> Every method's voyage is costed with VISIR's own rule for evaluating a route on the true
+time-dependent weights.</li>
+<li><b>Failures.</b> A voyage that does not reach the port has no cost. Means and savings use arrived voyages; pooled gaps count a
+failure as three times the departure estimate.</li>
+</ul>
+
+<h3>2.10&nbsp; Why the two vessels behave differently</h3>
+<div class="grid2">
+<div class="card"><h4 style="margin-top:0">Ferry: persistence is nearly enough</h4>
+<p>Along the oracle's routes on the validation weeks, MPC picks the oracle's edge in <span data-n="ferry.A.mpc_persistence|1"></span>&nbsp;% of
+<span data-n="ferry.A.states|0"></span> decisions, and the imitation network in <span data-n="ferry.A.bc_dagger|1"></span>&nbsp;%: it learned nothing MPC did not
+already know. Costs change smoothly with wave height, voyages last about <span data-n="ferry.T.oracle.mean_time_h|0"></span> hours, and the remaining oracle decisions depend on
+weather that is not in the observation. DAgger made the student worse (validation gap closed vs MPC from
+<span data-n="ferry.bc0|2"></span> after BC to <span data-n="ferry.bcmin|2"></span> at its worst round), and PPO, at either
+learning rate, stayed at MPC and sharpened it (β from 2,000 to <span data-n="ferry.P.ppo_lr1e-3.beta_last|0"></span>).</p></div>
+<div class="card"><h4 style="margin-top:0">Sailboat: the future matters more</h4>
+<p>A wind shift opens and closes edges, and voyages last about <span data-n="sailboat.T.oracle.mean_time_h|0"></span> hours. MPC agrees with the oracle on only
+<span data-n="sailboat.A.mpc_persistence|1"></span>&nbsp;% of <span data-n="sailboat.A.states|0"></span> validation decisions; the imitation network on
+<span data-n="sailboat.A.bc_dagger|1"></span>&nbsp;%. Here DAgger works as the theory says: BC alone is far below MPC
+(<span data-n="sailboat.bc0|2"></span>), and every round of relabelling the student's own states improves it, up to
+<span data-n="sailboat.bclast|3"></span> after round 4, still rising. PPO found nothing: with about
+<span data-n="sailboat.P.ppo_lr1e-3.steps_mean|0"></span> sampled decisions per iteration and returns that depend on unseen wind,
+its gradient signal is too noisy to find the small corrections that DAgger gets from direct labels.</p></div>
+</div>
+
+<h3>2.11&nbsp; Limits of these results</h3>
+<ul>
+<li>One year (2022), one route per vessel, one training run per method (a single random seed).</li>
+<li>In Sections 1 to 4 the agent sees only the present weather. Section 5 adds a forecast, but only one kind of forecast error (timing),
+and the forecast enters the learned policies only as the first edge of the route planned on it, not as a window of future weather.</li>
+<li>The sailboat's lead of imitation over MPC is not statistically firm (Section 1). More DAgger rounds are the obvious next experiment.</li>
+<li>The "true" weather is the model fields VISIR-2 uses; there is no observation noise.</li>
+<li>Visibility (Section 4) is modelled as a sharp range around the ship with perfect memory of what was seen. Beyond the range the
+ship knows the departure weather, not a forecast. Networks were trained only at the visibilities listed there.
+Limited visibility and a forecast were not combined.</li>
+</ul>
+</div>
+
+<h3>2.12&nbsp; Keywords</h3>
+<div class="gloss" id="gloss"></div>
+
+<div class="prose">
+<h3>2.13&nbsp; References</h3>
+<ul class="small">
+<li>Mannarini, G. et al. (2024). VISIR-2: ship weather routing in Python. <i>Geoscientific Model Development</i> 17, 4355–4382.</li>
+<li>Bertsekas, D. P. (2019). <i>Reinforcement Learning and Optimal Control</i>. Athena Scientific. (approximation in value and policy space, certainty equivalence, MPC)</li>
+<li>Sutton, R. S. and Barto, A. G. (2018). <i>Reinforcement Learning: An Introduction</i>, 2nd ed. MIT Press.</li>
+<li>Betts, J. T. (2010). <i>Practical Methods for Optimal Control and Estimation Using Nonlinear Programming</i>, 2nd ed. SIAM. (direct collocation)</li>
+<li>Ross, S., Gordon, G. and Bagnell, D. (2011). A reduction of imitation learning and structured prediction to no-regret online learning. AISTATS. (DAgger)</li>
+<li>Chen, D., Zhou, B., Koltun, V. and Krähenbühl, P. (2019). Learning by cheating. CoRL. (privileged expert)</li>
+<li>Schulman, J. et al. (2017). Proximal policy optimization algorithms. arXiv:1707.06347.</li>
+<li>Schulman, J. et al. (2016). High-dimensional continuous control using generalized advantage estimation. ICLR.</li>
+<li>Silver, T., Allen, K., Tenenbaum, J. and Kaelbling, L. (2018). Residual policy learning. arXiv:1812.06298.</li>
+<li>Huang, S. and Ontañón, S. (2022). A closer look at invalid action masking in policy gradient algorithms. FLAIRS.</li>
+<li>Zermelo, E. (1931). Über das Navigationsproblem bei ruhender oder veränderlicher Windverteilung. ZAMM 11, 114–124.</li>
+</ul>
+</div>
+</section>
+
+<!-- =============================================================== 3 CHARTS -->
+<section id="charts">
+<h2>3&nbsp;&nbsp;Charts</h2>
+<p class="lead">Hover over points and lines for the values. The vessel switch applies to every chart.</p>
+<div class="controls"><span class="seg vesselseg"><button data-vessel-btn="ferry">Ferry</button><button data-vessel-btn="sailboat">Sailboat</button></span></div>
+
+<div class="grid2">
+  <div class="card"><p class="charttitle" id="t-savings"></p><p class="chartsub" id="s-savings"></p><div id="ch-savings"></div></div>
+  <div class="card"><p class="charttitle">Each test voyage: a method's saving against the oracle's saving</p>
+    <p class="chartsub">Points on the dashed line reach the upper bound; points below zero lose to the baseline.
+    <label>Method <select id="scatter-method"></select></label></p><div id="ch-scatter"></div></div>
+  <div class="card"><p class="charttitle" id="t-cum"></p><p class="chartsub">All voyages of 2022, both directions, non-learning controllers. Grey bands: test weeks.</p><div id="ch-cum"></div></div>
+  <div class="card"><p class="charttitle">How far above the oracle is each voyage?</p>
+    <p class="chartsub" id="s-ecdf"></p><div id="ch-ecdf"></div></div>
+  <div class="card"><p class="charttitle">Imitation learning: behaviour cloning, then DAgger rounds</p>
+    <p class="chartsub">Validation weeks. Gap closed vs MPC: 0 = as good as MPC, above 0 = better.</p><div id="ch-dagger"></div><div id="tb-dagger"></div></div>
+  <div class="card"><p class="charttitle">PPO: validation performance during training</p>
+    <p class="chartsub">Gap closed vs MPC on the validation weeks, every 10 iterations.</p><div id="ch-ppo"></div></div>
+  <div class="card"><p class="charttitle">Voyages that reach the port, whole year</p>
+    <p class="chartsub">Both vessels. An open-loop plan cannot react when a planned leg becomes impossible.</p><div id="ch-arrive"></div></div>
+  <div class="card"><p class="charttitle">How often does each rule pick the oracle's edge?</p>
+    <p class="chartsub">States along the oracle's routes on the validation weeks, both vessels.</p><div id="ch-agree"></div></div>
+</div>
+</section>
+
+<!-- =============================================================== 4 VISIBILITY -->
+<section id="visibility">
+<h2>4&nbsp;&nbsp;How far the ship sees: the visibility experiment</h2>
+<p class="lead">Sections 1 to 3 assume the ship sees the current weather over the whole sea. Here that range is a parameter,
+the <b>visibility</b> ρ between 0 and 1, and the question is which controller is worth using at which ρ.</p>
+
+<div class="grid2">
+<div class="card prose"><h4 style="margin-top:0">What the ship knows</h4>
+<ul>
+<li>It sees the <b>current</b> weather on every edge that starts within ρ × (largest distance across the graph) of its position:
+<span data-n="ferry.vis.span_nm|0"></span>&nbsp;nm for the ferry's graph, <span data-n="sailboat.vis.span_nm|0"></span>&nbsp;nm for the sailboat's.
+ρ = 1 is "everywhere" (Sections 1 to 3); ρ = 0 is "only the edges leaving its own node".</li>
+<li>Outside that range it keeps the <b>last weather it knew</b>: the departure weather, replaced by newer values wherever the ship
+has since been in range. This remembered map is its <b>belief</b>; all estimates are computed on it.</li>
+<li>Nothing else changes. Costs are charged with the true weather, the oracle still knows everything, and the ferry's baseline
+(the departure plan, never re-planned) does not depend on ρ at all. The sailboat's baseline re-plans, when blocked, on its belief.</li>
+</ul></div>
+<div class="card prose"><h4 style="margin-top:0">What is compared</h4>
+<ul>
+<li><span class="dot" style="background:var(--plan)"></span><b>Baseline</b>: the departure plan (Section 1).</li>
+<li><span class="dot" style="background:var(--mpc)"></span><b>MPC</b>: re-plans at every node on the belief, as if it were true and would persist.</li>
+<li><span class="dot" style="background:#8a8f1c"></span><b>Blend</b>: rates each edge with a mix of MPC's estimate and the plan's,
+(1 − α) · MPC + α · plan. The trust α is one number, chosen by a line search on the validation weeks (2.8).</li>
+<li><span class="dot" style="background:var(--ppo)"></span><b>PPO</b>: starts from the blend and trains the network and α by
+reinforcement learning (2.7, 2.8).</li>
+</ul>
+<p class="small muted">Imitation learning was not run at limited visibility; it appears at ρ = 1 only.</p></div>
+</div>
+
+<div class="controls"><span class="seg vesselseg"><button data-vessel-btn="ferry">Ferry</button><button data-vessel-btn="sailboat">Sailboat</button></span></div>
+
+<div class="grid2">
+  <div class="card"><p class="charttitle">Whole year: planning with what the ship sees</p><p class="chartsub" id="s-vis-year"></p><div id="ch-vis-year"></div></div>
+  <div class="card"><p class="charttitle">Test weeks: with the learned methods</p><p class="chartsub" id="s-vis-test"></p><div id="ch-vis-test"></div></div>
+  <div class="card"><p class="charttitle">Test weeks: every method against MPC at the same visibility</p>
+    <p class="chartsub">Above the line: better than MPC. Bars: 95 % bootstrap intervals over departure days.</p><div id="ch-vis-ahead"></div></div>
+  <div class="card"><p class="charttitle">Line search: how much should the ship trust its departure plan?</p>
+    <p class="chartsub">Validation weeks. Each line is one visibility; each point one value of the trust α, sailed without any training.</p><div id="ch-vis-trust"></div></div>
+  <div class="card" style="grid-column:1 / -1"><p class="charttitle">Learned trust in the plan, and how often each rule picks the oracle's edge</p>
+    <p class="chartsub">Trust: the value found by the line search, and the value after PPO. Agreement: states along the oracle's routes on the validation weeks.</p><div class="tablewrap"><table id="vis-agree-table"></table></div></div>
+</div>
+
+<h3>Test weeks, all methods</h3>
+<p class="small muted">Each method is tuned or trained, and tested, at the visibility of its row. "Ahead of MPC" = (MPC cost − method cost) / oracle cost,
+averaged over voyages; "Ahead of the blend" is the same against the untrained blend, that is, what PPO's training added to its starting point.
+The reading in the last column is "ahead" or "behind" only when the 95&nbsp;% interval excludes zero.</p>
+<div class="tablewrap"><table id="vis-test-table"></table></div>
+
+<h3>Whole year, MPC against the baseline</h3>
+<div class="tablewrap"><table id="vis-year-table"></table></div>
+
+<div data-vessel="ferry" class="prose">
+<h3>What the ferry numbers say</h3>
+<ul>
+<li><b>Re-planning needs to see about 20 to 40 nm.</b> Over the whole year MPC saves <span data-n="ferry.vis.Y.100.mpc_persistence.saving_pct|2"></span>&nbsp;% of
+CO<sub>2</sub> against the departure plan when it sees everything, <span data-n="ferry.vis.Y.10.mpc_persistence.saving_pct|2"></span>&nbsp;% when it sees
+39&nbsp;nm (ρ = 0.1) and <span data-n="ferry.vis.Y.5.mpc_persistence.saving_pct|2"></span>&nbsp;% at 19&nbsp;nm (ρ = 0.05). Almost all of the benefit
+of fresh weather comes from the nearest tenth of the basin.</li>
+<li><b>Seeing less than that, MPC is worse than not re-planning at all.</b> At ρ = 0.02 (8&nbsp;nm) its saving is
+<span data-n="ferry.vis.Y.2.mpc_persistence.saving_pct|2"></span>&nbsp;% [<span data-n="ferry.vis.Y.2.mpc_persistence.saving_pct_lo|2"></span>, <span data-n="ferry.vis.Y.2.mpc_persistence.saving_pct_hi|2"></span>], indistinguishable from zero, and at ρ = 0 its saving is negative,
+<span data-n="ferry.vis.Y.0.mpc_persistence.saving_pct|2"></span>&nbsp;% [<span data-n="ferry.vis.Y.0.mpc_persistence.saving_pct_lo|2"></span>, <span data-n="ferry.vis.Y.0.mpc_persistence.saving_pct_hi|2"></span>]: it <em>loses</em> to the plan.
+Its routes also get more broken: <span data-n="ferry.vis.Y.0.mpc_persistence.mean_legs|1"></span> legs per voyage at ρ = 0 against
+<span data-n="ferry.vis.Y.100.mpc_persistence.mean_legs|1"></span> with full visibility.</li>
+<li><b>The learned trust follows the visibility.</b> The line search picks α = <span data-n="ferry.vis.L.0.plan_trust.blend|2"></span> at ρ = 0,
+<span data-n="ferry.vis.L.2.plan_trust.blend|2"></span> at ρ = 0.02 and <span data-n="ferry.vis.L.5.plan_trust.blend|2"></span> at ρ = 0.05; PPO then moves it to
+<span data-n="ferry.vis.L.0.plan_trust.ppo|2"></span>, <span data-n="ferry.vis.L.2.plan_trust.ppo|2"></span> and <span data-n="ferry.vis.L.5.plan_trust.ppo|2"></span>. The less the ship sees, the more
+it relies on the plan.</li>
+<li><b>Where PPO pays off: ρ ≤ 0.02.</b> On the test weeks, at ρ = 0 MPC is <span data-n="ferry.vis.T.0.mpc_persistence.above_oracle_pct|2"></span>&nbsp;% above the oracle and
+PPO <span data-n="ferry.vis.T.0.ppo.above_oracle_pct|2"></span>&nbsp;%: PPO is ahead of MPC by <span data-n="ferry.vis.T.0.ppo.ahead_of_mpc_pp|2"></span> points
+[<span data-n="ferry.vis.T.0.ppo.ahead_of_mpc_pp_lo|2"></span>, <span data-n="ferry.vis.T.0.ppo.ahead_of_mpc_pp_hi|2"></span>]. At ρ = 0.02 it is ahead by <span data-n="ferry.vis.T.2.ppo.ahead_of_mpc_pp|2"></span> points
+[<span data-n="ferry.vis.T.2.ppo.ahead_of_mpc_pp_lo|2"></span>, <span data-n="ferry.vis.T.2.ppo.ahead_of_mpc_pp_hi|2"></span>]. The untrained blend already gets most of this
+(<span data-n="ferry.vis.T.0.blend.ahead_of_mpc_pp|2"></span> and <span data-n="ferry.vis.T.2.blend.ahead_of_mpc_pp|2"></span> points). What PPO's training adds to the blend is
+<span data-n="ferry.vis.T.0.ppo.ahead_of_blend_pp|2"></span> points [<span data-n="ferry.vis.T.0.ppo.ahead_of_blend_pp_lo|2"></span>, <span data-n="ferry.vis.T.0.ppo.ahead_of_blend_pp_hi|2"></span>] at ρ = 0 and <span data-n="ferry.vis.T.2.ppo.ahead_of_blend_pp|2"></span> points
+[<span data-n="ferry.vis.T.2.ppo.ahead_of_blend_pp_lo|2"></span>, <span data-n="ferry.vis.T.2.ppo.ahead_of_blend_pp_hi|2"></span>] at ρ = 0.02: positive, but not distinguishable from zero.</li>
+<li><b>But nothing beats the plan when the ship is blind.</b> At ρ = 0 the plain departure plan
+(<span data-n="ferry.vis.T.0.initial_condition.above_oracle_pct|2"></span>&nbsp;% above the oracle) is still the best method: PPO's saving against it is
+<span data-n="ferry.vis.T.0.ppo.saving_pct|2"></span>&nbsp;% [<span data-n="ferry.vis.T.0.ppo.saving_pct_lo|2"></span>, <span data-n="ferry.vis.T.0.ppo.saving_pct_hi|2"></span>]. At ρ = 0.02 PPO and the plan are level
+(<span data-n="ferry.vis.T.2.ppo.saving_pct|2"></span>&nbsp;% [<span data-n="ferry.vis.T.2.ppo.saving_pct_lo|2"></span>, <span data-n="ferry.vis.T.2.ppo.saving_pct_hi|2"></span>]).</li>
+<li><b>From ρ = 0.05 on, MPC is enough.</b> MPC, the blend and PPO are within
+0.01 points of each other (<span data-n="ferry.vis.T.5.mpc_persistence.above_oracle_pct|2"></span>, <span data-n="ferry.vis.T.5.blend.above_oracle_pct|2"></span> and
+<span data-n="ferry.vis.T.5.ppo.above_oracle_pct|2"></span>&nbsp;% above the oracle), and all save about <span data-n="ferry.vis.T.5.mpc_persistence.saving_pct|2"></span>&nbsp;% against the plan.
+At ρ = 0.1 the line search picks α = 0 and no PPO iteration beat that start on the validation weeks, so blend and PPO <em>are</em> MPC
+there. At ρ = 1 this is the result of Section 1.</li>
+</ul>
+</div>
+
+<div data-vessel="sailboat" class="prose">
+<h3>What the sailboat numbers say</h3>
+<ul>
+<li><b>The same threshold, a little lower.</b> Over the whole year MPC saves <span data-n="sailboat.vis.Y.100.mpc_persistence.saving_pct|2"></span>&nbsp;% of sailing time
+against the baseline with full visibility, <span data-n="sailboat.vis.Y.10.mpc_persistence.saving_pct|2"></span>&nbsp;% when it sees 31&nbsp;nm (ρ = 0.1),
+<span data-n="sailboat.vis.Y.5.mpc_persistence.saving_pct|2"></span>&nbsp;% at 15&nbsp;nm (ρ = 0.05) and still <span data-n="sailboat.vis.Y.2.mpc_persistence.saving_pct|2"></span>&nbsp;%
+[<span data-n="sailboat.vis.Y.2.mpc_persistence.saving_pct_lo|2"></span>, <span data-n="sailboat.vis.Y.2.mpc_persistence.saving_pct_hi|2"></span>] at 6&nbsp;nm (ρ = 0.02).</li>
+<li><b>Blind, MPC again loses to the baseline</b>: <span data-n="sailboat.vis.Y.0.mpc_persistence.saving_pct|2"></span>&nbsp;% [<span data-n="sailboat.vis.Y.0.mpc_persistence.saving_pct_lo|2"></span>, <span data-n="sailboat.vis.Y.0.mpc_persistence.saving_pct_hi|2"></span>] at ρ = 0,
+with <span data-n="sailboat.vis.Y.0.mpc_persistence.mean_legs|1"></span> legs per voyage instead of <span data-n="sailboat.vis.Y.100.mpc_persistence.mean_legs|1"></span>.
+Seeing so little also strands the boat now and then: at ρ = 0 MPC reaches the port on <span data-n="sailboat.vis.Y.0.mpc_persistence.reached|1|x100"></span>&nbsp;% and the baseline on
+<span data-n="sailboat.vis.Y.0.replan_when_blocked.reached|1|x100"></span>&nbsp;% of the voyages that have a route, against all of them at ρ = 1.</li>
+<li><b>Learned trust: high when blind, zero otherwise.</b> The line search picks α = <span data-n="sailboat.vis.L.0.plan_trust.blend|2"></span> at ρ = 0 (PPO moves it to
+<span data-n="sailboat.vis.L.0.plan_trust.ppo|2"></span>) and α = <span data-n="sailboat.vis.L.2.plan_trust.blend|2"></span> at ρ = 0.02 and 0.05. At those two visibilities no PPO iteration beat
+its starting point on the validation weeks, so the kept checkpoint is the start: blend and PPO <em>are</em> MPC there.</li>
+<li><b>Where PPO pays off: only at ρ = 0.</b> On the test weeks MPC is <span data-n="sailboat.vis.T.0.mpc_persistence.above_oracle_pct|2"></span>&nbsp;% above the oracle, the
+baseline <span data-n="sailboat.vis.T.0.replan_when_blocked.above_oracle_pct|2"></span>&nbsp;%, the blend <span data-n="sailboat.vis.T.0.blend.above_oracle_pct|2"></span>&nbsp;% and PPO
+<span data-n="sailboat.vis.T.0.ppo.above_oracle_pct|2"></span>&nbsp;%. PPO is ahead of MPC by <span data-n="sailboat.vis.T.0.ppo.ahead_of_mpc_pp|2"></span> points [<span data-n="sailboat.vis.T.0.ppo.ahead_of_mpc_pp_lo|2"></span>, <span data-n="sailboat.vis.T.0.ppo.ahead_of_mpc_pp_hi|2"></span>] and level with the
+baseline (<span data-n="sailboat.vis.T.0.ppo.saving_pct|2"></span>&nbsp;% [<span data-n="sailboat.vis.T.0.ppo.saving_pct_lo|2"></span>, <span data-n="sailboat.vis.T.0.ppo.saving_pct_hi|2"></span>]). One caveat: the baseline, the blend and PPO each fail to finish one of the
+110 test voyages at ρ = 0, while MPC finishes all of them; the averages are over the voyages every method completes.</li>
+<li><b>From ρ = 0.02 on, MPC is the method to use</b>: <span data-n="sailboat.vis.T.2.mpc_persistence.above_oracle_pct|2"></span>&nbsp;% above the oracle at ρ = 0.02 against
+<span data-n="sailboat.vis.T.2.replan_when_blocked.above_oracle_pct|2"></span>&nbsp;% for the baseline, <span data-n="sailboat.vis.T.5.mpc_persistence.above_oracle_pct|2"></span>&nbsp;% against
+<span data-n="sailboat.vis.T.5.replan_when_blocked.above_oracle_pct|2"></span>&nbsp;% at ρ = 0.05. With full visibility the imitation network is slightly ahead of MPC (Section 1);
+it was not trained at limited visibility.</li>
+</ul>
+</div>
+
+<div class="prose">
+<h3>When each method pays off</h3>
+<div class="tablewrap"><table>
+<thead><tr><th class="l" style="width:150px">The ship sees</th><th class="l">Ferry, test weeks: CO<sub>2</sub> above the oracle</th><th class="l">Sailboat, test weeks: time above the oracle</th><th class="l">Method to use</th></tr></thead>
+<tbody>
+<tr><td class="l"><b>ρ = 0</b><br><span class="ci">its own position</span></td>
+<td class="l">plan <span data-n="ferry.vis.T.0.initial_condition.above_oracle_pct|2"></span>&nbsp;% · PPO <span data-n="ferry.vis.T.0.ppo.above_oracle_pct|2"></span> · blend <span data-n="ferry.vis.T.0.blend.above_oracle_pct|2"></span> · MPC <span data-n="ferry.vis.T.0.mpc_persistence.above_oracle_pct|2"></span></td>
+<td class="l">plan <span data-n="sailboat.vis.T.0.replan_when_blocked.above_oracle_pct|2"></span>&nbsp;% · PPO <span data-n="sailboat.vis.T.0.ppo.above_oracle_pct|2"></span> · blend <span data-n="sailboat.vis.T.0.blend.above_oracle_pct|2"></span> · MPC <span data-n="sailboat.vis.T.0.mpc_persistence.above_oracle_pct|2"></span></td>
+<td class="l"><b>The departure plan.</b> Re-planning on what little is seen costs more than it gains. PPO learns to follow the plan and ends level with it or just behind.</td></tr>
+<tr><td class="l"><b>ρ = 0.02</b><br><span class="ci">8 nm / 6 nm</span></td>
+<td class="l">plan <span data-n="ferry.vis.T.2.initial_condition.above_oracle_pct|2"></span>&nbsp;% · PPO <span data-n="ferry.vis.T.2.ppo.above_oracle_pct|2"></span> · blend <span data-n="ferry.vis.T.2.blend.above_oracle_pct|2"></span> · MPC <span data-n="ferry.vis.T.2.mpc_persistence.above_oracle_pct|2"></span></td>
+<td class="l">MPC = blend = PPO <span data-n="sailboat.vis.T.2.mpc_persistence.above_oracle_pct|2"></span>&nbsp;% · plan <span data-n="sailboat.vis.T.2.replan_when_blocked.above_oracle_pct|2"></span></td>
+<td class="l">Ferry: <b>the plan or PPO</b> (level); MPC is behind both. Sailboat: <b>MPC</b>.</td></tr>
+<tr><td class="l"><b>ρ = 0.05</b><br><span class="ci">19 nm / 15 nm</span></td>
+<td class="l">PPO <span data-n="ferry.vis.T.5.ppo.above_oracle_pct|2"></span>&nbsp;% · blend <span data-n="ferry.vis.T.5.blend.above_oracle_pct|2"></span> · MPC <span data-n="ferry.vis.T.5.mpc_persistence.above_oracle_pct|2"></span> · plan <span data-n="ferry.vis.T.5.initial_condition.above_oracle_pct|2"></span></td>
+<td class="l">MPC = blend = PPO <span data-n="sailboat.vis.T.5.mpc_persistence.above_oracle_pct|2"></span>&nbsp;% · plan <span data-n="sailboat.vis.T.5.replan_when_blocked.above_oracle_pct|2"></span></td>
+<td class="l"><b>MPC.</b> The learned methods reduce to it.</td></tr>
+<tr><td class="l"><b>ρ = 1</b><br><span class="ci">everything</span></td>
+<td class="l">MPC <span data-n="ferry.vis.T.100.mpc_persistence.above_oracle_pct|2"></span>&nbsp;% · PPO <span data-n="ferry.vis.T.100.ppo.above_oracle_pct|2"></span> · imitation <span data-n="ferry.vis.T.100.bc_dagger.above_oracle_pct|2"></span> · plan <span data-n="ferry.vis.T.100.initial_condition.above_oracle_pct|2"></span></td>
+<td class="l">imitation <span data-n="sailboat.vis.T.100.bc_dagger.above_oracle_pct|2"></span>&nbsp;% · MPC <span data-n="sailboat.vis.T.100.mpc_persistence.above_oracle_pct|2"></span> · PPO <span data-n="sailboat.vis.T.100.ppo.above_oracle_pct|2"></span> · plan <span data-n="sailboat.vis.T.100.replan_when_blocked.above_oracle_pct|2"></span></td>
+<td class="l"><b>MPC.</b> For the sailboat the imitation network is slightly ahead, not firmly (Section 1).</td></tr>
+</tbody></table></div>
+<div class="callout"><b>In one sentence.</b> Fresh weather is worth using only if the ship sees enough of it, roughly 15 to 40&nbsp;nm around itself;
+below that the plan made in port is the better guide. A learned trust between the two lands close to the better of both at every
+visibility tested, without being told which case it is in: on the test weeks the blend from the one-number line search is at most
+0.11 points (of the oracle's cost) behind the better of plan and MPC, and PPO at most 0.06 points. PPO's gradient training on top
+of the line search never added a statistically clear gain.</div>
+</div>
+
+
+<div class="prose">
+<h3>Why MPC fails when it sees little</h3>
+<p>MPC is <b>certainty-equivalent</b>: it treats its model of the weather as true. With a small range that model is a patchwork:
+fresh values next to the ship, old values everywhere else. The estimate of a candidate edge is then
+(fresh cost of the edge) + (old cost-to-go from its end), and the two parts are not comparable. If the weather near the ship has
+become worse than at departure, every long edge looks expensive and every short one cheap, because a short edge leaves more of the
+way to be costed at the old, better weather; if it has improved, the opposite. The ranking of the edges then reflects the
+<em>age</em> of the information more than the route. The extra legs in the table above are consistent with this reading. The departure
+plan has no such problem: all its numbers are equally old, so they are consistent with each other.</p>
+<p>In the vocabulary of 2.6: MPC's approximation in value space is only as good as the cost-to-go <i class="v">J̃</i> it looks ahead with, and one-step
+lookahead with an <i class="v">J̃</i> that is inconsistent with the stage cost can be worse than an open-loop plan. The blend repairs this
+with one learned number; PPO adjusts that number and adds a small state-dependent correction.</p>
+
+<h3>What had to change for PPO to learn anything</h3>
+<ul>
+<li><b>The critic.</b> In Sections 1 to 3 PPO never left MPC. The reason is visible in its log: the critic, learned from
+scratch, was wrong by several per cent of a voyage's cost (10 to 20&nbsp;% in the first iterations, 3.5&nbsp;% at the end of the ferry's
+200-iteration run), while the actions worth distinguishing differ by about a tenth of a per cent. With the critic started at MPC's own
+estimate (2.7) it explains about 98&nbsp;% of the variance of the returns from the first iteration on (never less than 90&nbsp;%).</li>
+<li><b>More voyages per loaded day</b> (4 per direction), since reading a day's weather from disk costs more than sailing it.</li>
+<li><b>A better starting point.</b> Started from MPC at ρ = 0 (ferry), PPO improved on MPC but moved the trust only to about 0.1 to 0.2 in
+30 iterations and stayed far below the plan. The line search finds 0.75 directly; PPO then refines it.</li>
+</ul>
+</div>
+
+</section>
+
+<!-- =============================================================== 5 FORECAST -->
+<section id="forecast">
+<h2>5&nbsp;&nbsp;A forecast that may be wrong: the forecast experiment</h2>
+<p class="lead">In Sections 1 to 4 the ship knows nothing about the future: MPC assumes that the weather it sees now persists.
+Here the ship sees the current weather everywhere (visibility 1) and also receives a <b>forecast</b>. How wrong the forecast is
+becomes the parameter, the <b>forecast noise</b> σ, and the question is which controller is worth using at which σ.</p>
+
+<div class="grid2">
+<div class="card prose"><h4 style="margin-top:0">The forecast and its error</h4>
+<ul>
+<li>The forecast gives the cost of every edge at every future half-hour. It shows <b>real weather at the wrong time</b>:
+<div class="eq">forecast(<i class="v">e</i>, now + <i class="v">L</i>) = truth(<i class="v">e</i>, now + <i class="v">L</i> · (1 + σ · ε(<i class="v">e</i>)))</div>
+for the edge <i class="v">e</i> and the lead time <i class="v">L</i>. Weather systems arrive too early where ε &gt; 0 and too late where ε &lt; 0.</li>
+<li>ε is a <b>smooth random field</b> over the sea with mean 0 and variance 1: one value common to the whole basin plus long waves
+(0.5 to 2 times the size of the graph), so neighbouring edges share almost the same error. A new field is drawn every 6&nbsp;hours,
+as if a new forecast were issued. The same fields are used at every σ; σ only scales them.</li>
+<li>The forecast always agrees with what the ship sees now (<i class="v">L</i> = 0), and its error grows in proportion to the lead time.</li>
+<li><b>σ = 0</b>: the forecast is the true future. <b>σ = 0.25</b>: a 10-hour forecast is typically 2.5&nbsp;hours early or late.
+<b>σ = 1</b>: the typical timing error equals the lead time. <b>σ ≥ 2</b>: in a growing part of the sea 1 + σε is negative, and the
+forecast shows <em>past</em> weather as the future. Times before the departure or after the end of the weather record are replaced
+by the first or the last record.</li>
+<li>Nothing else changes: costs are charged with the true weather, and the baseline, MPC with persistence and the oracle do not use the forecast.</li>
+</ul></div>
+<div class="card prose"><h4 style="margin-top:0">What is compared</h4>
+<ul>
+<li><span class="dot" style="background:var(--plan)"></span><b>Baseline</b>: the departure plan (Section 1).</li>
+<li><span class="dot" style="background:var(--mpc)"></span><b>MPC with persistence</b>: re-plans at every node as if the current weather stayed (Section 1).</li>
+<li><span class="dot" style="background:#2b6cb0"></span><b>MPC on the forecast</b>: at every node it plans the rest of the voyage on the forecast,
+with the same time-dependent shortest-path search the oracle uses on the truth, and sails the first edge of that plan.
+It is certainty-equivalent like MPC with persistence, with a different model of the future. At σ = 0 it <em>is</em> the oracle.</li>
+<li><span class="dot" style="background:#8a8f1c"></span><b>Blend</b>: follows the forecast's plan unless MPC with persistence rates that edge
+too much worse than its own choice. "Too much" is set by one number, the trust α in the forecast (0 = MPC with persistence,
+1 = MPC on the forecast), chosen by a line search on the validation weeks at each σ.</li>
+<li><span class="dot" style="background:var(--ppo)"></span><b>PPO</b>: starts from the blend and trains the network and α by reinforcement learning (2.7, 2.8).</li>
+</ul>
+<p class="small muted">Imitation learning was not run in this experiment. The route player (Section 6) shows the voyages without a forecast.</p></div>
+</div>
+
+<div class="controls"><span class="seg vesselseg"><button data-vessel-btn="ferry">Ferry</button><button data-vessel-btn="sailboat">Sailboat</button></span></div>
+
+<div class="grid2">
+  <div class="card"><p class="charttitle">Whole year: planning on the forecast</p><p class="chartsub" id="s-fc-year"></p><div id="ch-fc-year"></div></div>
+  <div class="card"><p class="charttitle">Test weeks: with the learned methods</p><p class="chartsub" id="s-fc-test"></p><div id="ch-fc-test"></div></div>
+  <div class="card"><p class="charttitle">Test weeks: every method against MPC with persistence</p>
+    <p class="chartsub">Above the line: better than ignoring the forecast. Bars: 95 % bootstrap intervals over departure days.</p><div id="ch-fc-ahead"></div></div>
+  <div class="card"><p class="charttitle">Line search: how much should the ship trust the forecast?</p>
+    <p class="chartsub">Validation weeks. Each line is one noise level; each point one value of the trust α, sailed without any training.</p><div id="ch-fc-trust"></div></div>
+  <div class="card" style="grid-column:1 / -1"><p class="charttitle">Trust in the forecast that was chosen</p>
+    <p class="chartsub">The value found by the line search, and the value after PPO where PPO was trained.</p><div class="tablewrap"><table id="fc-trust-table"></table></div></div>
+</div>
+
+<h3>Whole year, MPC on the forecast</h3>
+<div class="tablewrap"><table id="fc-year-table"></table></div>
+
+<h3>Test weeks, all methods</h3>
+<p class="small muted">The blend and PPO are tuned or trained, and tested, at the noise of their row. "Ahead of" = (cost of the other method − cost of the method) / oracle cost,
+averaged over voyages. "Ahead of the blend" is what PPO's training added to its starting point.
+A reading is "ahead" or "behind" only when the 95&nbsp;% interval excludes zero.</p>
+<div class="tablewrap"><table id="fc-test-table"></table></div>
+
+<div data-vessel="ferry" class="prose">
+<h3>What the ferry numbers say</h3>
+<ul>
+<li><b>A forecast pays off while its timing error stays below about one lead time.</b> Over the whole year MPC with persistence is
+<span data-n="ferry.fc.Y.0.mpc_persistence.above_oracle_pct|2"></span>&nbsp;% above the oracle. MPC on the forecast is <span data-n="ferry.fc.Y.25.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% above it at σ = 0.25,
+<span data-n="ferry.fc.Y.50.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% at σ = 0.5 and <span data-n="ferry.fc.Y.100.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% at σ = 1: ahead of MPC with persistence by
+<span data-n="ferry.fc.Y.25.mpc_forecast.ahead_of_mpc_pp|2"></span>, <span data-n="ferry.fc.Y.50.mpc_forecast.ahead_of_mpc_pp|2"></span> and <span data-n="ferry.fc.Y.100.mpc_forecast.ahead_of_mpc_pp|2"></span> points [<span data-n="ferry.fc.Y.100.mpc_forecast.ahead_of_mpc_pp_lo|2"></span>, <span data-n="ferry.fc.Y.100.mpc_forecast.ahead_of_mpc_pp_hi|2"></span>].
+With a perfect forecast (σ = 0) it sails the oracle's routes (<span data-n="ferry.fc.Y.0.mpc_forecast.above_oracle_pct|3"></span>&nbsp;%).</li>
+<li><b>Around σ = 2 the forecast is worth nothing, and beyond that it does harm.</b> At σ = 2 the two MPCs are level
+(<span data-n="ferry.fc.Y.200.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% against <span data-n="ferry.fc.Y.0.mpc_persistence.above_oracle_pct|2"></span>&nbsp;%; difference <span data-n="ferry.fc.Y.200.mpc_forecast.ahead_of_mpc_pp|2"></span> points [<span data-n="ferry.fc.Y.200.mpc_forecast.ahead_of_mpc_pp_lo|2"></span>, <span data-n="ferry.fc.Y.200.mpc_forecast.ahead_of_mpc_pp_hi|2"></span>]).
+At σ = 4 the difference is <span data-n="ferry.fc.Y.400.mpc_forecast.ahead_of_mpc_pp|2"></span> points [<span data-n="ferry.fc.Y.400.mpc_forecast.ahead_of_mpc_pp_lo|2"></span>, <span data-n="ferry.fc.Y.400.mpc_forecast.ahead_of_mpc_pp_hi|2"></span>], and at σ = 8 MPC on the forecast is
+<span data-n="ferry.fc.Y.800.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% above the oracle, close to the departure plan that never looks at new weather
+(<span data-n="ferry.fc.Y.0.initial_condition.above_oracle_pct|2"></span>&nbsp;%; saving against it <span data-n="ferry.fc.Y.800.mpc_forecast.saving_pct|2"></span>&nbsp;% [<span data-n="ferry.fc.Y.800.mpc_forecast.saving_pct_lo|2"></span>, <span data-n="ferry.fc.Y.800.mpc_forecast.saving_pct_hi|2"></span>]).
+The routes also get more broken: <span data-n="ferry.fc.Y.800.mpc_forecast.mean_legs|1"></span> legs per voyage at σ = 8 against <span data-n="ferry.fc.Y.0.mpc_forecast.mean_legs|1"></span> at σ = 0.</li>
+<li><b>The tuned trust acts as a switch.</b> The line search picks α = <span data-n="ferry.fc.L.0.trust.blend|2"></span> for every σ up to 1 and α = <span data-n="ferry.fc.L.200.trust.blend|2"></span> from σ = 2 on.
+On the validation weeks, for σ up to 2, every α from 0.5 upwards sailed exactly like MPC on the forecast, so α = 0.5 means "follow the forecast";
+no value in between was better than both ends at any σ.</li>
+<li><b>On the test weeks the blend equals the better MPC at six of the seven noise levels.</b> It is MPC on the forecast for σ ≤ 0.5
+(ahead of MPC with persistence by <span data-n="ferry.fc.T.0.blend.ahead_of_mpc_pp|2"></span>, <span data-n="ferry.fc.T.25.blend.ahead_of_mpc_pp|2"></span> and <span data-n="ferry.fc.T.50.blend.ahead_of_mpc_pp|2"></span> points)
+and MPC with persistence for σ ≥ 2, where the difference of MPC on the forecast to MPC with persistence is <span data-n="ferry.fc.T.200.mpc_forecast.ahead_of_mpc_pp|2"></span> points
+[<span data-n="ferry.fc.T.200.mpc_forecast.ahead_of_mpc_pp_lo|2"></span>, <span data-n="ferry.fc.T.200.mpc_forecast.ahead_of_mpc_pp_hi|2"></span>] at σ = 2 and <span data-n="ferry.fc.T.800.mpc_forecast.ahead_of_mpc_pp|2"></span> points at σ = 8.</li>
+<li><b>The exception, σ = 1, shows the risk of mixing two plans.</b> There the blend is <span data-n="ferry.fc.T.100.blend.above_oracle_pct|2"></span>&nbsp;% above the oracle,
+worse than both MPC on the forecast (<span data-n="ferry.fc.T.100.mpc_forecast.above_oracle_pct|2"></span>&nbsp;%) and MPC with persistence (<span data-n="ferry.fc.T.100.mpc_persistence.above_oracle_pct|2"></span>&nbsp;%).
+The whole difference comes from <span data-n="ferry.fc.behind.voyage.n_differ|0"></span> of the <span data-n="ferry.fc.behind.voyage.n_voyages|0"></span> voyages (23 December, Porto Torres → Toulon):
+the forecast and the current weather disagreed by more than the blend's tolerance at five nodes, the blend changed from one plan to the other and back,
+and it emitted <span data-n="ferry.fc.behind.voyage.blend|2"></span>&nbsp;t in <span data-n="ferry.fc.behind.voyage.blend_legs|0"></span> legs, against <span data-n="ferry.fc.behind.voyage.mpc_forecast|2"></span>&nbsp;t for MPC on the forecast
+and <span data-n="ferry.fc.behind.voyage.mpc_persistence|2"></span>&nbsp;t for MPC with persistence. With one such voyage the intervals are wide
+(blend against MPC with persistence: <span data-n="ferry.fc.T.100.blend.ahead_of_mpc_pp|2"></span> points [<span data-n="ferry.fc.T.100.blend.ahead_of_mpc_pp_lo|2"></span>, <span data-n="ferry.fc.T.100.blend.ahead_of_mpc_pp_hi|2"></span>]).
+On the 112 validation voyages this did not happen, so the line search could not see it.</li>
+<li><b>PPO adds nothing to the blend.</b> It was trained at σ = 1, 2, 4 and 8. At σ = 2, 4 and 8 no iteration beat the starting point on the
+validation weeks, so the kept network is the blend, which is MPC with persistence there. At σ = 1 the kept network (iteration <span data-n="ferry.fc.L.100.ppo_picked_at|0"></span>)
+has moved the trust from <span data-n="ferry.fc.L.100.trust.blend|2"></span> to <span data-n="ferry.fc.L.100.trust.ppo|2"></span> and is <span data-n="ferry.fc.T.100.ppo.ahead_of_blend_pp|2"></span> points [<span data-n="ferry.fc.T.100.ppo.ahead_of_blend_pp_lo|2"></span>, <span data-n="ferry.fc.T.100.ppo.ahead_of_blend_pp_hi|2"></span>] ahead of the blend:
+not distinguishable from zero, and it makes the same mistake on the voyage of 23 December.</li>
+</ul>
+</div>
+
+<div data-vessel="sailboat" class="prose">
+<h3>What the sailboat numbers say</h3>
+<ul>
+<li><b>The same threshold as for the ferry, with more at stake.</b> Over the whole year MPC with persistence is
+<span data-n="sailboat.fc.Y.0.mpc_persistence.above_oracle_pct|2"></span>&nbsp;% above the oracle. MPC on the forecast is <span data-n="sailboat.fc.Y.25.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% above it at σ = 0.25,
+<span data-n="sailboat.fc.Y.50.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% at σ = 0.5 and <span data-n="sailboat.fc.Y.100.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% at σ = 1, still ahead of MPC with persistence by
+<span data-n="sailboat.fc.Y.100.mpc_forecast.ahead_of_mpc_pp|2"></span> points [<span data-n="sailboat.fc.Y.100.mpc_forecast.ahead_of_mpc_pp_lo|2"></span>, <span data-n="sailboat.fc.Y.100.mpc_forecast.ahead_of_mpc_pp_hi|2"></span>]. The cost grows faster with the noise than for the ferry, in per cent of the voyage's cost.</li>
+<li><b>Level at σ = 2, harmful beyond.</b> At σ = 2 MPC on the forecast is <span data-n="sailboat.fc.Y.200.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% above the oracle
+(difference to MPC with persistence <span data-n="sailboat.fc.Y.200.mpc_forecast.ahead_of_mpc_pp|2"></span> points [<span data-n="sailboat.fc.Y.200.mpc_forecast.ahead_of_mpc_pp_lo|2"></span>, <span data-n="sailboat.fc.Y.200.mpc_forecast.ahead_of_mpc_pp_hi|2"></span>]), at σ = 4 it is <span data-n="sailboat.fc.Y.400.mpc_forecast.above_oracle_pct|2"></span>&nbsp;%, and at σ = 8
+it is <span data-n="sailboat.fc.Y.800.mpc_forecast.above_oracle_pct|2"></span>&nbsp;%, <em>worse</em> than the baseline plan (<span data-n="sailboat.fc.Y.0.replan_when_blocked.above_oracle_pct|2"></span>&nbsp;%; saving against it
+<span data-n="sailboat.fc.Y.800.mpc_forecast.saving_pct|2"></span>&nbsp;% [<span data-n="sailboat.fc.Y.800.mpc_forecast.saving_pct_lo|2"></span>, <span data-n="sailboat.fc.Y.800.mpc_forecast.saving_pct_hi|2"></span>]). It still reaches the port on every voyage.</li>
+<li><b>The tuned trust falls gradually.</b> The line search picks α = <span data-n="sailboat.fc.L.0.trust.blend|2"></span> for σ ≤ 0.5, <span data-n="sailboat.fc.L.100.trust.blend|2"></span> at σ = 1, <span data-n="sailboat.fc.L.200.trust.blend|2"></span> at σ = 2
+and <span data-n="sailboat.fc.L.400.trust.blend|2"></span> from σ = 4 on.</li>
+<li><b>On the test weeks the blend is never clearly behind the better MPC, and at σ = 2 it is ahead of both.</b> For σ ≤ 0.5 it sails like MPC on the forecast.
+At σ = 1 it is level with it (<span data-n="sailboat.fc.T.100.blend.above_oracle_pct|2"></span>&nbsp;% against <span data-n="sailboat.fc.T.100.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% above the oracle).
+At σ = 2, where the two MPCs are level (<span data-n="sailboat.fc.T.200.mpc_persistence.above_oracle_pct|2"></span>&nbsp;% and <span data-n="sailboat.fc.T.200.mpc_forecast.above_oracle_pct|2"></span>&nbsp;%), the blend with α = <span data-n="sailboat.fc.L.200.trust.blend|2"></span>
+reaches <span data-n="sailboat.fc.T.200.blend.above_oracle_pct|2"></span>&nbsp;%: ahead of MPC with persistence by <span data-n="sailboat.fc.T.200.blend.ahead_of_mpc_pp|2"></span> points [<span data-n="sailboat.fc.T.200.blend.ahead_of_mpc_pp_lo|2"></span>, <span data-n="sailboat.fc.T.200.blend.ahead_of_mpc_pp_hi|2"></span>]
+and of MPC on the forecast by <span data-n="sailboat.fc.T.200.blend.ahead_of_forecast_mpc_pp|2"></span> points [<span data-n="sailboat.fc.T.200.blend.ahead_of_forecast_mpc_pp_lo|2"></span>, <span data-n="sailboat.fc.T.200.blend.ahead_of_forecast_mpc_pp_hi|2"></span>]. Both intervals include zero.
+This is the only setting in the experiment where using the forecast <em>partly</em> looks better than either using or ignoring it.
+From σ = 4 on the blend is MPC with persistence.</li>
+<li><b>PPO adds nothing here either.</b> It was trained at σ = 1, 2 and 4. At σ = 1 and 2 the kept network is the starting point; at σ = 4 it is
+iteration <span data-n="sailboat.fc.L.400.ppo_picked_at|0"></span>, <span data-n="sailboat.fc.T.400.ppo.ahead_of_blend_pp|2"></span> points [<span data-n="sailboat.fc.T.400.ppo.ahead_of_blend_pp_lo|2"></span>, <span data-n="sailboat.fc.T.400.ppo.ahead_of_blend_pp_hi|2"></span>] from the blend.
+During training the validation result swung widely from one check to the next (at σ = 2 the gap closed against MPC went from +0.14 at the start to −1.48 after
+five iterations and back to −0.02 after ten), which is why the network is chosen on the validation weeks and not taken from the last iteration.</li>
+</ul>
+</div>
+
+<div class="prose">
+<h3>When each method pays off</h3>
+<div class="tablewrap"><table>
+<thead><tr><th class="l" style="width:150px">Forecast noise</th><th class="l">Ferry, test weeks: CO<sub>2</sub> above the oracle</th><th class="l">Sailboat, test weeks: time above the oracle</th><th class="l">Method to use</th></tr></thead>
+<tbody>
+<tr><td class="l"><b>σ = 0.25</b><br><span class="ci">10-hour forecast off by about 2.5 h</span></td>
+<td class="l">forecast MPC = blend <span data-n="ferry.fc.T.25.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% · MPC with persistence <span data-n="ferry.fc.T.25.mpc_persistence.above_oracle_pct|2"></span> · plan <span data-n="ferry.fc.T.25.initial_condition.above_oracle_pct|2"></span></td>
+<td class="l">forecast MPC = blend <span data-n="sailboat.fc.T.25.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% · MPC with persistence <span data-n="sailboat.fc.T.25.mpc_persistence.above_oracle_pct|2"></span> · plan <span data-n="sailboat.fc.T.25.replan_when_blocked.above_oracle_pct|2"></span></td>
+<td class="l"><b>MPC on the forecast.</b> It removes most of what MPC with persistence loses to the oracle.</td></tr>
+<tr><td class="l"><b>σ = 1</b><br><span class="ci">timing error as large as the lead time</span></td>
+<td class="l">forecast MPC <span data-n="ferry.fc.T.100.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% · MPC with persistence <span data-n="ferry.fc.T.100.mpc_persistence.above_oracle_pct|2"></span> · PPO <span data-n="ferry.fc.T.100.ppo.above_oracle_pct|2"></span> · blend <span data-n="ferry.fc.T.100.blend.above_oracle_pct|2"></span></td>
+<td class="l">forecast MPC <span data-n="sailboat.fc.T.100.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% · blend = PPO <span data-n="sailboat.fc.T.100.blend.above_oracle_pct|2"></span> · MPC with persistence <span data-n="sailboat.fc.T.100.mpc_persistence.above_oracle_pct|2"></span></td>
+<td class="l"><b>MPC on the forecast</b>, clearly for the sailboat; for the ferry the two MPCs are level on the test weeks (over the whole year the forecast is still ahead). The blend lost on one ferry voyage.</td></tr>
+<tr><td class="l"><b>σ = 2</b><br><span class="ci">the forecast shows past weather in part of the sea</span></td>
+<td class="l">MPC with persistence = blend = PPO <span data-n="ferry.fc.T.200.mpc_persistence.above_oracle_pct|2"></span>&nbsp;% · forecast MPC <span data-n="ferry.fc.T.200.mpc_forecast.above_oracle_pct|2"></span></td>
+<td class="l">blend = PPO <span data-n="sailboat.fc.T.200.blend.above_oracle_pct|2"></span>&nbsp;% · MPC with persistence <span data-n="sailboat.fc.T.200.mpc_persistence.above_oracle_pct|2"></span> · forecast MPC <span data-n="sailboat.fc.T.200.mpc_forecast.above_oracle_pct|2"></span></td>
+<td class="l"><b>Either MPC</b>; the forecast no longer helps. Sailboat: the blend is ahead of both, not firmly.</td></tr>
+<tr><td class="l"><b>σ = 8</b><br><span class="ci">a 1-hour forecast off by about 8 h</span></td>
+<td class="l">MPC with persistence = blend = PPO <span data-n="ferry.fc.T.800.mpc_persistence.above_oracle_pct|2"></span>&nbsp;% · forecast MPC <span data-n="ferry.fc.T.800.mpc_forecast.above_oracle_pct|2"></span> · plan <span data-n="ferry.fc.T.800.initial_condition.above_oracle_pct|2"></span></td>
+<td class="l">MPC with persistence = blend <span data-n="sailboat.fc.T.800.mpc_persistence.above_oracle_pct|2"></span>&nbsp;% · plan <span data-n="sailboat.fc.T.800.replan_when_blocked.above_oracle_pct|2"></span> · forecast MPC <span data-n="sailboat.fc.T.800.mpc_forecast.above_oracle_pct|2"></span></td>
+<td class="l"><b>MPC with persistence.</b> Planning on this forecast is about as bad as, or worse than, never re-planning.</td></tr>
+</tbody></table></div>
+<div class="callout"><b>In one sentence.</b> A forecast is worth planning on as long as its timing error stays below roughly the lead time (σ up to about 1); near σ = 2
+it is worth as much as assuming that the weather stays as it is, and beyond that it is better ignored. One tuned number, the trust in the forecast, is
+enough to follow the better of the two MPCs as the forecast degrades: on the test weeks the blend is at worst <span data-n="ferry.fc.behind.blend.worst|2"></span> points
+of the oracle's cost behind the better MPC for the ferry (one voyage at σ = 1) and <span data-n="sailboat.fc.behind.blend.worst|2"></span> points for the sailboat, and at
+best <span data-n="sailboat.fc.behind.blend.ahead_best|2"></span> points ahead of both (sailboat, σ = 2). PPO's training on top of that number brought no measurable gain at any noise level.</div>
+</div>
+
+<div class="prose">
+<h3>Why a wrong forecast still helps, and where it stops</h3>
+<p>Both MPCs are <b>certainty-equivalent</b> (2.6): each treats its model of the future weather as true and re-plans at every node. They differ only in
+the model. In the error model used here, MPC with persistence is itself a forecast user: assuming that the weather stays as it is means reading the
+weather of <i class="v">now</i> as the weather of now + <i class="v">L</i>, a timing error of exactly one lead time everywhere (1 + σε = 0). A forecast with noise σ has a
+timing error of σ · |ε| lead times, with |ε| about 0.8 on average. The two models are therefore about equally wrong, in size, when σ is slightly above 1,
+and the measured cross-over lies between σ = 1 and σ = 2 for both vessels. That it lies somewhat above 1 is consistent with the forecast's error
+being smooth in space: weather that is early or late over a whole region still ranks neighbouring routes in the right order.</p>
+<p>Two properties of MPC limit the damage of a bad model. First, only the first edge of each plan is sailed, and the error of the forecast grows with the
+lead time, so the part of the plan that is executed rests on the most reliable part of the forecast. Second, the plan is made again at the next
+node with the weather the ship then sees. This is consistent with how slowly the cost rises: over the whole year the ferry's MPC on the forecast is still only
+<span data-n="ferry.fc.Y.400.mpc_forecast.above_oracle_pct|2"></span>&nbsp;% above the oracle at σ = 4, less than the departure plan.</p>
+<p>The ferry's voyage of 23 December shows a limit of the blend. A mix of two controllers is not a mix of their costs: each MPC is consistent with its
+own plan from one node to the next, while a rule that follows one and then the other can produce a route that neither would have sailed. Rating the edges
+with a weighted mean of the two cost estimates, as the plan blend of Section 4 does, would not jump in this way, but it needs the forecast's cost-to-go
+for every candidate edge instead of one planned route.</p>
+
+<h3>What changed in the code, and the limits of this experiment</h3>
+<ul>
+<li><b>Planner.</b> The route on the forecast is found by the same time-dependent Dijkstra search as the oracle's, compiled with Numba (about 1&nbsp;ms per plan,
+against about 70&nbsp;ms in plain Python); Numba is a new dependency. With σ = 0 the first edge agreed with the oracle's at every one of 312 decisions checked.
+The year's mean at σ = 0 is <span data-n="sailboat.fc.Y.0.mpc_forecast.above_oracle_pct|3"></span>&nbsp;% for the sailboat, slightly <em>below</em> the oracle: VISIR's search is not exactly optimal
+where waiting would pay (weights that are not first-in-first-out), and re-planning at every node sometimes finds a marginally better route.</li>
+<li><b>Feature 15 and the trust in the forecast</b> are described in 2.5 and 2.7. Results without a forecast are unchanged: with the new code the test results of
+Section 1 are reproduced exactly for both vessels.</li>
+<li><b>Only the timing is wrong.</b> The forecast always shows weather that really occurs on that edge at some time of the record. A forecast with wrong
+intensities or wrong positions is not covered.</li>
+<li><b>The noise level is known when tuning.</b> The trust is chosen separately at each σ, on validation weeks with the same σ. On a ship, σ would have to be
+estimated, for example from how well earlier forecasts matched what was then observed.</li>
+<li><b>One noise field per forecast issue</b>, the same for every σ and every method, and independent from one issue to the next. Results for other
+draws are not available; the intervals cover the choice of departure days only.</li>
+<li><b>PPO.</b> One training run per setting, 20 to 30 iterations. Where the trust in the forecast is not zero the starting policy is almost deterministic (entropy 0.002 to 0.08 nats),
+so PPO explores little. One extra run with a softer prior (ferry, σ = 2, β = 300, starting trust 0.25, entropy 0.7 falling to 0.1) raised the trust to 0.62,
+which is MPC on the forecast, and never beat MPC with persistence on the validation weeks.</li>
+</ul>
+</div>
+
+
+</section>
+
+<!-- =============================================================== 6 PLAYER -->
+<section id="player">
+<h2>6&nbsp;&nbsp;Route player</h2>
+<p class="lead">Step through a real test voyage. The map shows what the ship knows at that moment; the table shows the edges
+it can take, how each rule rates them, and which one was taken. With "Visibility" below 1 the same voyage is sailed by the
+controllers of that visibility (Section 4): the dashed circle is the range in which the ship sees the current weather, and the
+veiled part of the map is weather it only remembers.</p>
+<div class="controls">
+  <span class="seg vesselseg"><button data-vessel-btn="ferry">Ferry</button><button data-vessel-btn="sailboat">Sailboat</button></span>
+  <label>Voyage <select id="p-voyage"></select></label>
+  <label>Follow <select id="p-method"></select></label>
+  <label>Visibility <select id="p-vis"></select></label>
+  <label>Map shows <select id="p-layer"></select></label>
+</div>
+<div class="controls">
+  <button class="btn" id="p-first">Start</button><button class="btn" id="p-prev">Back</button>
+  <button class="btn primary" id="p-play">Play</button><button class="btn" id="p-next">Next</button><button class="btn" id="p-last">End</button>
+  <input type="range" id="p-slider" min="0" max="10" value="0" step="1" style="flex:1;min-width:220px">
+  <span class="small muted" id="p-stepno"></span>
+</div>
+<div class="player">
+  <div id="mapwrap">
+    <canvas id="map" width="1600" height="900"></canvas>
+    <div class="cbar"><span id="cb-name"></span><span id="cb-lo">0</span><canvas id="cbar" width="220" height="12"></canvas><span id="cb-hi"></span>
+      <span id="cb-extra"></span></div>
+    <div class="key" id="mapkey"></div>
+  </div>
+  <div class="card" style="margin:0">
+    <p class="charttitle">Close-up: the decision at this node</p>
+    <p class="chartsub">Lines are the edges that can be sailed now; numbers are the rows of the table below. Circle size: probability given by the imitation network.</p>
+    <canvas id="inset" width="680" height="560" style="width:100%"></canvas>
+    <div class="key"><span><i style="border-color:#16263d;border-top-width:5px"></i>taken</span><span><i style="border-color:var(--mpc)"></i>MPC's choice</span>
+      <span><i style="border-color:var(--oracle)"></i>oracle's choice from here</span><span><i style="border-color:#9aa5b1;border-top-width:1.5px"></i>other open edges</span>
+      <span><i style="border-color:#d98880;border-top-style:dashed;border-top-width:1.5px"></i>cannot be sailed now</span></div>
+  </div>
+</div>
+<p class="statline" id="p-state"></p>
+<p class="statline" id="p-story"></p>
+<div class="player2">
+  <div>
+    <p class="charttitle">The edges the ship can take now</p>
+    <div class="tablewrap"><table id="cands"></table></div>
+    <p class="small muted" id="cands-foot"></p>
+  </div>
+  <div>
+    <p class="charttitle">All methods on this voyage</p>
+    <p class="chartsub">Click a row to follow that method.</p>
+    <div class="tablewrap"><table id="score"></table></div>
+  </div>
+</div>
+<div class="card prose">
+<h4 style="margin-top:0">What to look for</h4>
+<ul>
+<li><b>"Cost-to-go" map.</b> This is MPC's value function <i class="v">J̃</i>: the cost from every point to the port if the present
+weather persisted. Step forward and watch it change as the weather does; that change is exactly the information the departure plan ignores.</li>
+<li><b>MPC's rule in the table.</b> "Now" + "to go" = "estimate". MPC always takes the smallest estimate. The oracle often does not:
+it accepts an edge that looks worse today because of what comes later.</li>
+<li><b>The network columns.</b> The imitation network spreads probability over a few edges and sometimes prefers the oracle's edge
+over MPC's. PPO's probabilities stay concentrated on MPC's edge.</li>
+<li><b>The sailboat's dashed edges.</b> These headings cannot be held in the present wind. When the edge a plan wanted turns dashed, an open-loop plan is stuck.</li>
+</ul>
+</div>
+</section>
+</main>
+
+<footer>Built <span id="built"></span> from the result files of both experiments by <code>data/rl_adapted/rl/report/build_report.py</code>.
+All numbers on this page are read from those files. Method details: <code>data/rl_adapted/rl/DESIGN.md</code>.</footer>
+
+<div id="tip"></div>
+<script id="data" type="application/json">__DATA_JSON__</script>
+<script>/*__JS__*/</script>
+</body>
+</html>

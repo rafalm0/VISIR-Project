@@ -1,0 +1,32 @@
+# Learned cost-to-go inside MPC: sailboat routing on VISIR-2 edge weights (see README.md).
+# Paths are relative to the repository root. The data are read only.
+
+data:
+  graph_dir: data/rl_adapted/Aegean_nu05_inv015_T06        # exported VISIR graph and edge weights
+  weight_set: unige_First_367__P000__Fcu-wi-le             # First 36.7, currents + wind + leeway
+
+objective: time                # a sailboat emits no CO2: the cost of an edge is its sailing time [h]
+
+ports:                         # VISIR grid node ids
+  GRMON: 1863                  # Monemvasia
+  TRMRM: 2102                  # Marmaris
+directions:                    # [start, arrival]
+  - [GRMON, TRMRM]
+  - [TRMRM, GRMON]
+
+episode:
+  max_legs: 150                # a voyage is abandoned after this many edges (good routes use 30-70)
+  max_hours: 120.0             # ... or after this many hours (the weather record covers 60 h; its last
+                               # map persists afterwards, as in VISIR)
+
+history:
+  lookbacks_h: [3.0, 6.0]      # the ship remembers the weather maps of 3 and 6 hours ago
+
+forecast:                      # the forecast of unknown quality (forecast.py, trust.py)
+  refresh_h: 6.0               # a new forecast is issued every 6 hours
+  noises: [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]   # error levels sigma the voyages are sailed with; the ship is not told
+  candidates: 12               # edges rated at a decision: the best ones of MPC with persistence (+ the forecast's)
+  long_check_h: 6.0            # the forecast is also checked over about this lead time
+
+split_file: value_mpc/split.csv    # departure -> train / val / test (whole weeks; copied from the first trial)
+output_dir: value_mpc/runs         # generated files (ignored by git)

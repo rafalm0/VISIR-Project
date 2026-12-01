@@ -1,0 +1,41 @@
+# Publishes the one-page website (value_mpc/site/public/index.html) with GitHub Pages.
+#
+# One-time set-up on github.com:
+#   1. Settings -> Pages -> Build and deployment -> Source: "GitHub Actions"
+#   2. Actions tab: enable workflows for this repository (forks have them switched off)
+# After that, every push to master that changes the page publishes it at
+#   https://<user>.github.io/<repository>/
+# The page is one self-contained file built locally by value_mpc/build_page.py; nothing is built here.
+name: Publish website
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "value_mpc/site/public/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:        # "Run workflow" button in the Actions tab
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: value_mpc/site/public
+      - id: deployment
+        uses: actions/deploy-pages@v5
